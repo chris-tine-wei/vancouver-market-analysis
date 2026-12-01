@@ -1,0 +1,5 @@
+{"i0": -179065, "j0": 109545, "DLAT": 0.0004491555874955084, "DLON": 0.0006880871343567686,
+ "cell_m2": 2500, "n_cells": 3491, "n_polygons": 213,
+ "categories": ["C","DD","FCCDD","CWD","HA","IC","DEOD","MC","FC"],
+ "source": "City of Vancouver open data, zoning-districts-and-labels, 1637 polygons, retrieved 2026-11-30",
+ "method": "commercial-category polygons rasterised to 50 m cells by even-odd point-in-polygon across all rings (holes respected); duplicate cells dropped so overlapping polygons are not double counted"}

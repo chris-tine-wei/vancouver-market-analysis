@@ -1,0 +1,2056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fbf9f5">
+<title>What Zoning Reveals About Vancouver’s Shopping Streets</title>
+<meta name="description" content="Commercial zoning had the strongest individual relationship with business licence density across Vancouver’s 127 census tracts. Household income mattered for a different question: where storefronts stood vacant.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,600&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --paper:#fbf9f5; --surface:#ffffff;
+  --ink:#1b1a17; --ink-2:#4a473f; --muted:#6c6860;
+  --rule:#e7e2d8; --baseline:#cfc9bc; --ring:rgba(27,26,23,.12);
+  --accent:#1f5c4d;
+  --water:#eae5d9; --land:#f3efe6;
+  --serif:"Lora",Georgia,serif;
+  --sans:"Source Sans 3","Inter",system-ui,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);
+     font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.18;letter-spacing:-.015em}
+a{color:var(--accent);text-underline-offset:.15em}
+button,select,input{font:inherit}
+button,select{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+.wrap{width:min(1460px,100%);margin:auto;padding:0 clamp(16px,3.5vw,48px)}
+
+/* ---------- header ---------- */
+header{background:var(--surface);border-bottom:1px solid var(--rule);padding:1.15rem 0 1.2rem}
+.header-inner{display:flex;justify-content:space-between;align-items:flex-end;gap:1rem 2rem;flex-wrap:wrap}
+h1{font-size:clamp(1.75rem,3.4vw,2.9rem);letter-spacing:-.032em}
+.subtitle{font-family:var(--serif);font-size:clamp(1rem,1.6vw,1.22rem);font-weight:500;
+          color:var(--accent);margin-top:.3rem;max-width:46ch}
+.header-actions{display:flex;gap:.5rem;flex-wrap:wrap}
+.button,button.btn{min-height:42px;padding:.5rem .85rem;border:1px solid var(--ring);border-radius:3px;
+  background:var(--surface);color:var(--ink);font-size:.93rem;font-weight:600;text-decoration:none;
+  display:inline-flex;align-items:center}
+.button:hover,button.btn:hover{background:#f3efe6;border-color:var(--accent)}
+
+/* ---------- standfirst ---------- */
+.standfirst{display:flex;align-items:baseline;gap:.4rem 1.4rem;flex-wrap:wrap;margin:1.1rem 0 .9rem}
+.standfirst p{color:var(--muted);font-size:.98rem}
+.standfirst strong{color:var(--ink);font-weight:700}
+
+/* ---------- workspace ---------- */
+.map-card,.side{background:var(--surface);border:1px solid var(--rule);border-radius:4px;min-width:0}
+.side{margin-bottom:1rem}
+.toolbar{display:flex;align-items:center;gap:.9rem;flex-wrap:wrap;padding:.7rem .75rem;border-bottom:1px solid var(--rule)}
+.group{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+.glab{font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);
+      font-weight:600;margin-right:.1rem}
+.toolbar .more{min-height:38px;padding:.35rem .7rem;border:1px dashed var(--baseline);
+  border-radius:2px;background:transparent;color:var(--muted);font-size:.85rem;font-weight:600}
+.toolbar .more:hover{border-color:var(--accent);color:var(--ink)}
+.toolbar .more[aria-expanded="true"]{border-style:solid;color:var(--ink)}
+.toolbar button{min-height:38px;padding:.35rem .7rem;border:1px solid var(--rule);border-radius:2px;
+  background:transparent;color:var(--ink-2);font-size:.88rem;white-space:nowrap}
+.toolbar button:hover{background:#f3efe6;color:var(--ink)}
+.toolbar button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface);font-weight:600}
+
+.map-wrap{position:relative}
+.map-frame{background:var(--water);position:relative;height:clamp(400px,58vh,700px);overflow:hidden}
+.map-frame.fitted{height:auto;margin-inline:auto}
+#map{width:100%;height:100%;display:block;touch-action:pan-y;cursor:default}
+#map.zoomed{touch-action:none;cursor:grab}
+#map.dragging{cursor:grabbing}
+.tract{cursor:pointer;stroke:var(--paper);stroke-width:1;vector-effect:non-scaling-stroke}
+.tract:hover{stroke:#2b2721;stroke-width:1.8}
+/* Selection is a cased line, not a coloured one: both ramps run near-white to
+   near-black, so no single hue stays visible across them. */
+.focus-case{fill:none;stroke:#ffffff;stroke-width:5;stroke-opacity:.95;vector-effect:non-scaling-stroke;pointer-events:none}
+.focus-core{fill:none;stroke:#15140f;stroke-width:1.9;vector-effect:non-scaling-stroke;pointer-events:none}
+.cmp-a{fill:none;stroke:#15140f;stroke-width:2.6;vector-effect:non-scaling-stroke;pointer-events:none}
+.cmp-b{fill:none;stroke:#15140f;stroke-width:2.6;stroke-dasharray:5 3;vector-effect:non-scaling-stroke;pointer-events:none}
+.place{font-weight:600;font-family:var(--sans);fill:#36332b;stroke:var(--paper);
+       paint-order:stroke;text-anchor:middle;pointer-events:none}
+.map-tools{display:flex;justify-content:flex-end;align-items:center;gap:.4rem;
+           padding:.45rem .6rem;border-top:1px solid var(--rule);background:var(--surface)}
+.map-tools button{min-width:40px;min-height:36px;padding:.15rem .6rem;border:1px solid var(--ring);
+  border-radius:2px;background:var(--surface);font-weight:600;font-size:.88rem}
+.map-tools button:hover:not(:disabled){background:#f3efe6;border-color:var(--accent)}
+.map-tools button:disabled{opacity:.45;cursor:default}
+.map-tag{position:absolute;left:.7rem;bottom:.55rem;color:#3d3a32;background:#fbf9f5e8;
+         padding:.12rem .4rem;font-size:.78rem;max-width:calc(100% - 1.4rem)}
+
+.legend{padding:.75rem;border-top:1px solid var(--rule)}
+.legend-heading{display:flex;align-items:baseline;gap:.2rem .6rem;flex-wrap:wrap}
+.legend-heading strong{font-weight:700;font-size:.95rem}
+.legend-heading small,.muted,.note{color:var(--muted)}
+.legend-bins{display:grid;grid-template-columns:repeat(var(--bins,6),minmax(0,1fr));gap:3px;margin-top:.45rem}
+.legend-bin{font-size:.76rem;line-height:1.18;overflow-wrap:anywhere;color:var(--ink-2)}
+.swatch{display:block;height:10px;margin-bottom:.28rem;border:1px solid rgba(0,0,0,.14)}
+.coverage-key{display:flex;flex-wrap:wrap;gap:.35rem .9rem;margin-top:.6rem;font-size:.82rem;color:var(--muted)}
+.coverage-key span{display:flex;align-items:center;gap:.35rem}
+.diverge-key{justify-content:space-between;gap:.35rem .6rem}
+.coverage-key i{width:19px;height:13px;border:1px solid var(--baseline)}
+.hatch{background:repeating-linear-gradient(135deg,#fbf9f5 0 4px,#b3ab99 4px 5px)}
+.toofew{background:#ded7c6}
+
+/* ---------- side panel ---------- */
+.side{padding:1rem}
+.side-head{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.5rem}
+.side-head h2{font-size:1.2rem}
+.side-head button{min-height:36px;padding:.3rem .55rem;font-size:.85rem;border:1px solid var(--rule);
+  border-radius:2px;background:var(--surface);white-space:nowrap}
+.side-head button[aria-expanded="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.kicker{color:var(--muted);font-size:.8rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.side h3{font-size:1.1rem;margin-top:.15rem}
+.metric-number{font:600 clamp(1.5rem,2.8vw,2.1rem)/1.1 var(--serif);color:var(--accent);margin:.35rem 0 .1rem}
+.note{font-size:.88rem;line-height:1.45}
+dl{margin:.5rem 0 0}
+dl div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem;border-bottom:1px solid var(--rule);
+       padding:.34rem 0;font-size:.89rem}
+dt{color:var(--ink-2)}
+dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+dd.alert{color:#9c3420}
+details{margin-top:.8rem}
+summary{cursor:pointer;font-weight:650;color:var(--accent);min-height:30px}
+.browse{display:grid;gap:.5rem;padding:.5rem 0 0}
+.browse label{display:grid;gap:.25rem;font-weight:600;font-size:.86rem}
+.browse input,.browse select,.cmp select{width:100%;min-width:0;min-height:42px;border:1px solid var(--rule);
+  border-radius:3px;background:#fff;color:var(--ink);padding:.4rem .5rem}
+#clear-tract{margin-top:.7rem;min-height:38px;padding:.35rem .7rem;border:1px solid var(--rule);
+  border-radius:2px;background:var(--surface);font-size:.88rem}
+.cmp-row{padding:.6rem 0;border-bottom:1px solid var(--rule)}
+.cmp-row label{display:flex;align-items:center;gap:.4rem;font-weight:600;font-size:.86rem}
+.cmp-row label span{min-width:3.6rem;border-left:3px solid #15140f;padding-left:.35rem}
+.cmp-row:nth-child(2) label span{border-left-style:dashed}
+.cmp-row select{flex:1}
+.cmp-figure{display:flex;align-items:baseline;gap:.35rem .6rem;flex-wrap:wrap;margin:.4rem 0 .15rem}
+.cmp-figure strong{font:600 1.3rem var(--serif);color:var(--accent)}
+
+/* ---------- annotations drawn on the map ---------- */
+.note-line{stroke:#2b2721;stroke-width:1.1;fill:none;vector-effect:non-scaling-stroke}
+.note-dot{fill:#2b2721}
+.note-halo{fill:none;stroke:#fbf9f5;stroke-width:3.4;vector-effect:non-scaling-stroke}
+.note-t{font-weight:600;font-family:var(--sans);fill:#1b1a17;stroke:var(--paper);paint-order:stroke}
+.note-v{font-weight:400;font-family:var(--sans);fill:#4a473f;stroke:var(--paper);paint-order:stroke}
+#map-notes{pointer-events:none}
+#map-notes[hidden]{display:none}
+
+/* ---------- line breaking ----------
+   balance for short display lines so a heading never leaves one word stranded;
+   pretty for body copy, which costs nothing and removes most runts. Units are
+   bound to their numbers with non-breaking spaces further down. */
+h1,h2,h3,.subtitle,.hl .n,.f-h,.tour h3,.side h3,.metric-number,.legend-heading strong,
+.findings li strong,figcaption,.g-q{text-wrap:balance}
+p,li,dd,.note,.src,.hl p,.g-ans,.f-s,.legend-bin,blockquote{text-wrap:pretty}
+.report p,.report li,.findings li,.glossary dd{hyphens:manual;overflow-wrap:break-word}
+.tbl td:first-child,.tbl th:first-child{text-wrap:pretty}
+/* a number and the thing it counts should not be split across lines */
+.num-unit{white-space:nowrap}
+
+/* ---------- the guess ---------- */
+.guess{background:#f6f2e9;border:1px solid var(--rule);border-radius:4px;
+       padding:1rem 1.1rem .9rem;margin:.2rem 0 1.5rem}
+.guess .g-q{font-size:.97rem;line-height:1.55;max-width:70ch;margin-bottom:.7rem;color:#2a2822}
+.g-opts{display:flex;gap:.45rem;flex-wrap:wrap}
+.g-opts button{min-height:40px;padding:.4rem .8rem;border:1px solid var(--baseline);border-radius:2px;
+               background:var(--surface);font-size:.9rem;color:var(--ink)}
+.g-opts button:hover{border-color:var(--accent);background:#fff}
+.g-opts button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface);
+                                    font-weight:600}
+.g-opts button.right{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.g-ans{margin-top:.75rem;padding-top:.7rem;border-top:1px solid var(--rule);font-size:.95rem;
+       line-height:1.55;max-width:72ch;color:#2a2822}
+.g-ans[hidden]{display:none}
+@media print{.guess{display:none}}
+
+/* ---------- glossary ---------- */
+.gl{display:inline;border:0;background:none;padding:0;font:inherit;color:inherit;cursor:help;
+    border-bottom:1px dotted var(--accent);line-height:inherit}
+.gl:hover,.gl:focus-visible{background:#eef4f1;border-bottom-style:solid}
+#gl-pop{position:absolute;z-index:40;max-width:min(32ch,78vw);background:var(--ink);color:#fbf9f5;
+        font-size:.85rem;line-height:1.45;padding:.55rem .7rem;border-radius:3px;
+        box-shadow:0 4px 14px rgba(22,21,15,.26);pointer-events:none}
+#gl-pop[hidden]{display:none}
+.glossary{margin:.6rem 0 1rem;max-width:74ch}
+.glossary div{display:grid;grid-template-columns:minmax(9rem,13rem) 1fr;gap:.3rem .9rem;
+              padding:.45rem 0;border-bottom:1px solid var(--rule)}
+.glossary dt{font-weight:700;font-size:.92rem}
+.glossary dd{margin:0;font-size:.92rem;color:var(--ink-2);line-height:1.5}
+@media(max-width:620px){.glossary div{grid-template-columns:1fr;gap:.1rem}}
+@media print{.gl{border-bottom:0}}
+
+/* ---------- scatter linking ---------- */
+#scatter .dot{cursor:pointer;transition:none}
+#scatter .dot.on{fill:#15140f;fill-opacity:1;r:5.5;stroke:#fbf9f5;stroke-width:1.6}
+.tract.linked{stroke:#15140f;stroke-width:2.4}
+#scatter-read{display:block;min-height:1.3em;font-size:.86rem;color:var(--accent);
+              font-weight:600;margin-top:.35rem}
+
+/* ---------- folded sections ---------- */
+.fold{margin:1.6rem 0 1.1rem;border-top:1px solid var(--rule);padding-top:.2rem}
+.fold>summary{cursor:pointer;list-style:none;padding:.55rem 0;display:flex;align-items:baseline;
+              gap:.55rem;flex-wrap:wrap}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::before{content:"+";font-family:var(--mono,var(--sans));font-weight:700;
+  color:var(--accent);font-size:1.05rem;line-height:1;width:1rem;flex:none}
+.fold[open]>summary::before{content:"\2212"}
+.fold .f-h{font-family:var(--serif);font-size:1.02rem;font-style:italic;color:var(--accent);font-weight:600}
+.fold .f-s{font-size:.9rem;color:var(--muted);flex:1 1 20ch;min-width:0}
+.fold[open] .f-s{color:var(--ink-2)}
+.fold>summary:hover .f-h{text-decoration:underline}
+
+/* ---------- reading layout ----------
+   The map pins to the left while the argument scrolls past it, so the evidence
+   is still on screen when the text refers to it. Collapses to one column below
+   1100px, where sticky costs more than it gives. */
+.readbar{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin:0 0 .85rem}
+.readbar .rb-lab{font-size:.72rem;letter-spacing:.07em;text-transform:uppercase;
+                 color:var(--muted);font-weight:700;margin-right:.2rem}
+.readbar button{min-height:34px;padding:.3rem .7rem;border:1px solid var(--rule);border-radius:2px;
+                background:var(--surface);font-size:.86rem;color:var(--ink-2)}
+.readbar button:hover{background:#f3efe6;color:var(--ink)}
+.readbar button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);
+                                     color:var(--surface);font-weight:600}
+.readbar .rb-note{font-size:.84rem;color:var(--muted);margin-left:.3rem}
+
+.reading{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);
+         gap:1.1rem 1.4rem;align-items:start}
+.stage{position:sticky;top:10px;display:grid;gap:.7rem}
+.flow{min-width:0}
+/* The sticky column also carries the toolbar, the zoom row, the legend and the
+   contents rail, about 380px between them. Taking 54vh alone pushes the rail
+   off the bottom of a 768px laptop, where a sticky column taller than the
+   viewport puts its own tail out of reach. */
+.stage .map-frame{height:auto;max-height:min(54vh,calc(100vh - 380px))}
+.stage .legend{padding:.6rem .7rem}
+.stage .legend-bin{font-size:.7rem}
+
+.toc{background:var(--surface);border:1px solid var(--rule);border-radius:4px;padding:.7rem .8rem}
+.toc-h{font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);
+       font-weight:700;margin-bottom:.4rem}
+.toc ol{list-style:none;margin:0;padding:0;counter-reset:s;max-height:14vh;overflow-y:auto}
+.toc li{counter-increment:s;margin:0}
+.toc a{display:block;padding:.22rem .3rem;font-size:.84rem;line-height:1.3;color:var(--ink-2);
+       text-decoration:none;border-left:2px solid transparent}
+.toc a:hover{background:#f5f1e8;color:var(--ink)}
+.toc a[aria-current="true"]{border-left-color:var(--accent);color:var(--ink);font-weight:600;
+                            background:#f3efe6}
+.flow .side{margin-bottom:0}
+
+/* Above ~1500px the map stops growing because the column, not the viewport
+   height, is the binding constraint. Widen the column there; the reading
+   measure still lands inside the comfortable 60-75 character band. */
+@media(min-width:1500px){
+  .reading{grid-template-columns:minmax(0,640px) minmax(0,1fr)}
+}
+
+@media(max-width:1100px){
+  .reading{grid-template-columns:1fr}
+  .stage{position:static}
+  .stage .map-frame{height:clamp(380px,52vh,620px)}
+  .toc{display:none}
+}
+
+/* ---------- headline findings ---------- */
+.headlines{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.9rem 1.6rem;
+           background:var(--surface);border:1px solid var(--rule);border-radius:4px;
+           padding:1rem 1.15rem .9rem;margin:0 0 1rem}
+.hl .n{font-family:var(--serif);font-size:clamp(1.5rem,2.6vw,2rem);font-weight:600;
+       color:var(--accent);line-height:1.05;letter-spacing:-.02em}
+.hl p{font-size:.92rem;line-height:1.5;color:var(--ink-2);margin-top:.3rem;max-width:42ch}
+.hl-more{grid-column:1/-1;margin-top:.1rem;padding-top:.7rem;border-top:1px solid var(--rule);
+         font-size:.9rem;font-weight:600}
+@media(max-width:820px){.headlines{grid-template-columns:1fr;gap:.8rem}
+  .hl{display:grid;grid-template-columns:4.6rem 1fr;gap:.1rem .7rem;align-items:baseline}
+  .hl .n{font-size:1.5rem}.hl p{margin-top:0}}
+
+/* ---------- key findings ---------- */
+.findings{list-style:none;margin:.5rem 0 1.4rem;padding:0;counter-reset:f}
+.findings li{counter-increment:f;position:relative;padding:.65rem 0 .65rem 2.1rem;
+             border-bottom:1px solid var(--rule);max-width:76ch;line-height:1.55}
+.findings li::before{content:counter(f);position:absolute;left:0;top:.72rem;width:1.4rem;height:1.4rem;
+  border-radius:50%;background:var(--ink);color:var(--surface);font-size:.76rem;font-weight:700;
+  display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:.72rem;letter-spacing:.07em;text-transform:uppercase;
+     font-weight:700;border-radius:2px;padding:.1rem .4rem;margin-right:.45rem;vertical-align:1px}
+.tag.strong{color:#1f5c4d;background:#e7f0ec;border:1px solid #c3dbd2}
+.tag.moderate{color:#8a5a1f;background:#f7eedd;border:1px solid #e3d0ab}
+
+
+/* ---------- reading length, contents rail, and a map that follows the text ----------
+   Three reading depths set which evidence sections are open. The rail is built
+   from the headings themselves so it cannot drift from the document. And as a
+   section scrolls into view the pinned map switches to the layer that section is
+   about, which is the whole point of pinning it. */
+const FOLDS=[...document.querySelectorAll('.fold')];
+const LEVELS={brief:[],standard:['standard'],full:['standard','full']};
+const READ_NOTE={brief:'What I found and what to do with it.',
+                 standard:'The analysis behind each finding.',
+                 full:'Every table, robustness check and limitation.'};
+// A real estimate from the words actually on screen, rather than a promised number.
+function readingTime(){
+  const words=['#analysis','#methods'].reduce((n,sel)=>{
+    const el=document.querySelector(sel);
+    return n+(el?el.innerText.trim().split(/\s+/).length:0);},0);
+  return Math.max(1,Math.round(words/230));
+}
+function setReading(level,focus){
+  FOLDS.forEach(f=>{ f.open=LEVELS[level].includes(f.dataset.level); });
+  document.querySelectorAll('.readbar [data-read]').forEach(b=>
+    b.setAttribute('aria-pressed',String(b.dataset.read===level)));
+  byId('readNote').textContent=READ_NOTE[level]+' About '+readingTime()+' minutes.';
+  try{ localStorage.setItem('readingLevel',level); }catch(e){}
+  if(focus)buildToc();
+}
+document.querySelectorAll('.readbar [data-read]').forEach(b=>
+  b.addEventListener('click',()=>setReading(b.dataset.read,true)));
+
+const tocList=document.querySelector('#toc ol');
+let tocLinks=[];
+function buildToc(){
+  const heads=[...document.querySelectorAll('#analysis h3, #analysis .fold > summary .f-h, #methods h3')];
+  tocList.replaceChildren();
+  tocLinks=heads.map((h,i)=>{
+    const id=h.id||('sec-'+i);
+    const target=h.closest('.fold')||h;
+    if(!target.id)target.id=id;
+    const li=document.createElement('li');
+    const a=document.createElement('a');
+    a.href='#'+target.id;
+    a.textContent=h.textContent;
+    a.addEventListener('click',e=>{
+      e.preventDefault();
+      const f=h.closest('.fold'); if(f&&!f.open)f.open=true;
+      target.scrollIntoView({block:'start',
+        behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+      history.replaceState&&null;
+    });
+    li.append(a); tocList.append(li);
+    return {a,target};
+  });
+}
+buildToc();
+
+// scroll-spy for the rail, and the layer swap for the pinned map
+let spy=null;
+function startSpy(){
+  if(spy)spy.disconnect();
+  spy=new IntersectionObserver(entries=>{
+    for(const e of entries){
+      if(!e.isIntersecting)continue;
+      const el=e.target;
+      tocLinks.forEach(l=>l.a.setAttribute('aria-current',String(l.target===el)));
+      const layer=el.dataset.layer||el.querySelector?.('[data-layer]')?.dataset.layer;
+      if(layer&&METRICS[layer]&&layer!==metric&&followMap)setMetric(layer);
+    }
+  },{rootMargin:'-15% 0px -70% 0px',threshold:0});
+  document.querySelectorAll('#analysis h3, #analysis .fold, #methods h3').forEach(el=>spy.observe(el));
+}
+let followMap=matchMedia('(min-width:1101px)').matches;
+startSpy();
+
+try{ const saved=localStorage.getItem('readingLevel');
+     setReading(saved&&LEVELS[saved]?saved:'standard',true); }
+catch(e){ setReading('standard',true); }
+
+
+
+/* ---------- the guess ----------
+   The piece's own story is that the author weighted income highest and was wrong,
+   so inviting the reader to be wrong first is honest rather than decorative. It
+   also means the finding lands before the tables arrive to justify it. */
+(function guess(){
+  const wrap=byId('guess'); if(!wrap)return;
+  const ans=byId('guessAnswer');
+  const COPY={
+    zoning:'Correct, and you are in a minority. Commercial zoning alone explains 59&nbsp;percent of '+
+      'where storefronts are. I weighted household income highest when I built this and it turned '+
+      'out to be the weakest of the four.',
+    density:'Reasonable, and it is the second strongest, explaining 51&nbsp;percent on its own. But '+
+      'commercial zoning beats it at 59&nbsp;percent, and zoning keeps its effect once density is in '+
+      'the model.',
+    transit:'This is the one that fooled me too. Transit looks strong until commercial zoning is '+
+      'measured properly, because bus routes and retail zoning follow the same arterials. With '+
+      'zoning in the model, transit lands at p&nbsp;0.38, meaning no detectable effect.',
+    income:'That was my answer as well, and I weighted it at 45&nbsp;percent. Against 8,169 real '+
+      'storefronts it was the weakest of the four, at p&nbsp;0.10. It does predict something, but a '+
+      'different question entirely: whether shops stay open.'
+  };
+  wrap.querySelectorAll('[data-guess]').forEach(b=>b.addEventListener('click',()=>{
+    wrap.querySelectorAll('[data-guess]').forEach(o=>{
+      o.setAttribute('aria-pressed',String(o===b));
+      o.classList.toggle('right',o.dataset.guess==='zoning');
+    });
+    ans.textContent=COPY[b.dataset.guess];
+    ans.hidden=false;
+    if(METRICS.comm_share)setMetric('comm_share');
+  }));
+})();
+
+/* ---------- glossary tooltips ----------
+   The audience knows zoning and census geography but not Wilson intervals, so
+   the terms explain themselves in place. Hover, focus or tap all work, and every
+   definition is also listed in full under Methods. */
+(function glossary(){
+  const pop=byId('gl-pop');
+  let open=null;
+  function show(btn){
+    pop.textContent=btn.dataset.def;
+    pop.hidden=false;
+    const r=btn.getBoundingClientRect();
+    const w=pop.offsetWidth, h=pop.offsetHeight;
+    let x=r.left+window.scrollX+r.width/2-w/2;
+    x=Math.max(8,Math.min(x,document.documentElement.clientWidth-w-8));
+    let y=r.top+window.scrollY-h-8;
+    if(y<window.scrollY+4)y=r.bottom+window.scrollY+8;
+    pop.style.left=x+'px'; pop.style.top=y+'px';
+    open=btn;
+  }
+  function hide(){ pop.hidden=true; open=null; }
+  document.querySelectorAll('.gl').forEach(btn=>{
+    btn.addEventListener('mouseenter',()=>show(btn));
+    btn.addEventListener('mouseleave',hide);
+    btn.addEventListener('focus',()=>show(btn));
+    btn.addEventListener('blur',hide);
+    btn.addEventListener('click',e=>{e.preventDefault(); open===btn?hide():show(btn);});
+  });
+  addEventListener('keydown',e=>{if(e.key==='Escape')hide();});
+  // Scrolling dismisses a hovered tip, but a keyboard user has focus on the term
+  // and would lose the definition the moment the browser scrolled it into view.
+  addEventListener('scroll',()=>{
+    if(!open)return;
+    if(document.activeElement===open)show(open); else hide();
+  },{passive:true});
+})();
+
+/* ---------- walkthrough ---------- */
+.tour{display:flex;align-items:flex-start;gap:.9rem;flex-wrap:wrap;background:var(--surface);
+      border:1px solid var(--rule);border-radius:4px;padding:.85rem 1rem;margin:.9rem 0 0}
+.tour .body{flex:1;min-width:230px}
+.tour .step{font-size:.72rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.tour h3{font-size:1.02rem;margin:.2rem 0 .2rem}
+.tour p{font-size:.92rem;color:var(--ink-2);line-height:1.5;max-width:76ch}
+.tour .nav{display:flex;align-items:center;gap:.5rem}
+.tour .nav button{min-height:38px;padding:.35rem .8rem;border-radius:2px;font-size:.88rem;font-weight:600}
+.tour .nav .next{background:var(--ink);border:1px solid var(--ink);color:var(--surface)}
+.tour .nav .back{background:transparent;border:1px solid var(--ring);color:var(--ink-2)}
+/* Named steps, not anonymous dots: a reader at step 1 can see whether step 5 is
+   worth reaching, and jump straight to it. The labels match the layer tabs
+   above the map, so the step and the thing it draws carry the same name. */
+.tour .dots{display:flex;flex-wrap:wrap;gap:2px 4px;margin:0 .2rem .1rem 0}
+.tour .dots button{min-height:30px;padding:.2rem .45rem;border:0;border-radius:2px;
+  background:transparent;color:var(--muted);font-size:.78rem;font-weight:600;
+  border-bottom:2px solid var(--baseline);white-space:nowrap}
+.tour .dots button:hover{color:var(--ink);background:#f5f1e8}
+.tour .dots button[aria-current="true"]{color:var(--ink);border-bottom-color:var(--ink)}
+
+/* ---------- report ---------- */
+.report{background:var(--surface);border:1px solid var(--rule);border-radius:4px;
+        margin:1rem 0;padding:clamp(20px,3.2vw,44px)}
+.report h2{font-size:clamp(1.35rem,2.3vw,1.72rem);margin:2.1rem 0 .6rem}
+.report h2:first-of-type{margin-top:0}
+.report h3{font-size:1.02rem;font-style:italic;color:var(--accent);margin:1.7rem 0 .5rem}
+.report p{max-width:74ch;margin-bottom:.8rem;color:#2a2822;line-height:1.63}
+.report li{max-width:74ch;margin-bottom:.5rem;color:#2a2822;line-height:1.55;font-size:.96rem}
+.report ul{margin:0 0 .9rem 1.15rem}
+.lede{font-family:var(--serif);font-size:clamp(1.02rem,1.7vw,1.16rem);font-weight:500;
+      color:var(--ink);line-height:1.5;max-width:66ch}
+.pull{border-left:2px solid var(--accent);padding:.15rem 0 .15rem 1.05rem;margin:1.15rem 0}
+.pull p{margin:0;font-size:1.02rem;color:var(--ink)}
+.tbl{width:100%;border-collapse:collapse;margin:.7rem 0 .4rem;font-size:.88rem}
+.tbl th,.tbl td{text-align:right;padding:.42rem .55rem;border-bottom:1px solid var(--rule);
+                font-variant-numeric:tabular-nums}
+.tbl th{font-weight:700;color:var(--muted);font-size:.74rem;letter-spacing:.05em;
+        text-transform:uppercase;white-space:nowrap;border-bottom:1px solid var(--baseline)}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl tbody tr:hover{background:#f8f5ee}
+.tbl tr.win td,.tbl tr.win th{background:#f6f2e9;font-weight:600}
+/* A flag on one cell rather than the whole row: it is the vacancy rate that is
+   notable here, not the tract. */
+.tbl td.vac{white-space:nowrap}
+.tbl td.vac.hi{background:#f6f2e9;font-weight:700}
+.tbl td.na{white-space:nowrap;color:var(--muted)}
+.table-scroll{overflow-x:auto;max-width:min(100%,690px);margin:.6rem 0;-webkit-overflow-scrolling:touch}
+.table-scroll.wide{max-width:100%}
+.table-scroll .tbl{min-width:min(100%,430px)}
+.src{font-size:.88rem;color:var(--muted);line-height:1.6;max-width:80ch}
+figure{margin:1.1rem 0 .4rem}
+figcaption{font-size:.86rem;color:var(--muted);line-height:1.5;margin-top:.5rem;max-width:70ch}
+.downloads{display:flex;flex-wrap:wrap;gap:.45rem;margin:.6rem 0}
+.downloads button{min-height:42px;padding:.5rem .85rem;border:1px solid var(--ring);border-radius:3px;
+  background:var(--surface);font-weight:600;font-size:.92rem}
+.downloads button:hover{background:#f3efe6;border-color:var(--accent)}
+footer{padding:.4rem 0 1.6rem;color:var(--muted);font-size:.87rem}
+
+@media(max-width:560px){
+  .map-tools button{flex:0 0 auto;min-height:40px;padding:.3rem .8rem}
+  .toolbar{gap:.4rem}
+  .map-frame{height:390px}
+  .toolbar{gap:.5rem}
+  .toolbar button{flex:1 1 auto;padding:.35rem .45rem;font-size:.84rem}
+  .legend-bin{font-size:.69rem}
+  .tour{flex-direction:column}
+  #areaTable th:nth-child(n+2):nth-child(-n+4),
+  #areaTable td:nth-child(n+2):nth-child(-n+4){display:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{
+  body{background:#fff}
+  .fold{border-top:0}
+  .fold .f-s{display:none}
+  .fold .f-h{font-size:1.05rem}
+  .readbar,.toc{display:none!important}
+  .wrap{width:100%;padding:0}
+  .header-actions,.workspace,.tour,.downloads,footer{display:none!important}
+  .report{border:0;padding:0;margin:.6rem 0}
+  details{display:block}
+  details>summary::before{display:none}
+  *{print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap header-inner">
+    <div>
+      <h1>What Zoning Reveals About Vancouver’s Shopping Streets</h1>
+      <p class="subtitle">Where business licence records cluster, and where storefronts stood vacant
+      in the City’s March&nbsp;2021 inventory.</p>
+    </div>
+    <nav class="header-actions" aria-label="Project">
+      <a href="#analysis" class="button">Read the analysis</a>
+      <a href="#methods" class="button">Methods and sources</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="standfirst">
+    <p id="headline"></p>
+  </div>
+
+  <section class="headlines" aria-label="What the analysis found">
+    <div class="hl">
+      <div class="n">59%</div>
+      <p>of the variation in <strong>licence density</strong> is accounted for by commercial zoning
+      on its own, the strongest of the four factors taken one at a time.</p>
+    </div>
+    <div class="hl">
+      <div class="n">13%</div>
+      <p>of the variation in <strong>recorded vacancy</strong> is accounted for by the same four
+      factors. Location answers one question well and the other poorly.</p>
+    </div>
+    <div class="hl">
+      <div class="n">5&nbsp;pts</div>
+      <p>more vacancy in the <strong>poorest</strong> quarter of surveyed tracts than the
+      <strong>richest</strong>, 15.8% against 10.9%. Income is the factor that tracks survival.</p>
+    </div>
+    <p class="hl-more"><a href="#analysis">All six findings, the method and the limits</a></p>
+  </section>
+
+  <div class="readbar" role="group" aria-label="How much to read">
+    <span class="rb-lab">Read</span>
+    <button type="button" data-read="brief" aria-pressed="false">Findings only</button>
+    <button type="button" data-read="standard" aria-pressed="true">Add the evidence</button>
+    <button type="button" data-read="full" aria-pressed="false">Everything</button>
+    <span class="rb-note" id="readNote"></span>
+  </div>
+
+  <div class="reading">
+    <div class="stage">
+    <section class="map-card" aria-label="Census tract map">
+      <div class="toolbar">
+        <div class="group" role="group" aria-label="Map layers">
+          <button type="button" data-metric="comm_share" aria-pressed="true">Zoning</button>
+          <button type="button" data-metric="biz_density" aria-pressed="false">Licence density</button>
+          <button type="button" data-metric="vac_rate" aria-pressed="false">Vacancy</button>
+          <button type="button" data-metric="ratio" aria-pressed="false">Model fit</button>
+        </div>
+        <button type="button" id="more-layers" class="more" aria-expanded="false"
+                aria-controls="extra-layers">More layers</button>
+        <div class="group" id="extra-layers" role="group" aria-label="Further layers" hidden>
+          <button type="button" data-metric="score_v2" aria-pressed="false">Index</button>
+          <button type="button" data-metric="density" aria-pressed="false">Density</button>
+          <button type="button" data-metric="median_hh_income" aria-pressed="false">Income</button>
+          <button type="button" data-metric="transit_density" aria-pressed="false">Transit</button>
+        </div>
+      </div>
+      <div class="map-wrap">
+      <div class="map-frame">
+        <svg id="map" role="img" aria-label="Map of 127 Vancouver census tracts shaded by the selected measure. Use the tract search and dropdown in the side panel for a keyboard-accessible way to read the same figures.">
+          <defs>
+            <pattern id="no-records" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="8" height="8" fill="#fbf9f5"></rect>
+              <path d="M0 0V8" stroke="#b3ab99" stroke-width="2"></path>
+            </pattern>
+          </defs>
+          <g id="tract-shapes"></g><g id="map-focus"></g><g id="map-places"></g><g id="map-notes"></g>
+        </svg>
+        <p class="map-tag" id="map-tag">Census tracts: Statistics Canada &middot; Data: City of Vancouver</p>
+      </div>
+        <div class="map-tools" aria-label="Map navigation">
+          <button id="toggle-notes" type="button" aria-pressed="true"
+                  title="Show or hide the notes drawn on the map">Notes</button>
+          <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+          <button id="zoom-out" type="button" aria-label="Zoom out">&minus;</button>
+          <button id="reset-map" type="button" aria-label="Reset map extent">Reset</button>
+        </div>
+      </div>
+      <div class="legend" id="legend" aria-live="polite"></div>
+    </section>
+    <nav class="toc" id="toc" aria-label="Contents"><div class="toc-h">Contents</div><ol></ol></nav>
+    </div>
+
+    <div class="flow">
+    <aside class="side" aria-label="Tract details">
+      <div class="side-head">
+        <h2 id="browse-heading">Explore a tract</h2>
+        <button id="compare-start" type="button" aria-expanded="false" aria-controls="compare-view">Compare areas</button>
+      </div>
+      <section id="tract-view" aria-labelledby="browse-heading">
+        <div id="tract-detail" aria-live="polite"></div>
+        <details id="tract-picker">
+          <summary>Find a tract by name or ID</summary>
+          <div class="browse">
+            <label>Search<input id="tract-search" type="search" placeholder="e.g. Dunbar" aria-controls="tract-select"></label>
+            <label>Census tract<select id="tract-select"><option value="">Choose a tract</option></select></label>
+            <span id="match-count" class="note" role="status"></span>
+          </div>
+        </details>
+        <button id="clear-tract" type="button" hidden>Clear selection</button>
+      </section>
+      <section id="compare-view" aria-label="Neighbourhood comparison" hidden>
+        <p class="note">Vacancy across whole neighbourhoods, where the counts are large enough to trust.</p>
+        <div class="cmp">
+          <div class="cmp-row"><label><span>Area A</span><select id="area-a"></select></label><div id="area-card-a"></div></div>
+          <div class="cmp-row"><label><span>Area B</span><select id="area-b"></select></label><div id="area-card-b"></div></div>
+        </div>
+        <p class="note" id="compare-note" aria-live="polite"></p>
+      </section>
+    </aside>
+
+  <div class="tour" id="tour">
+    <div class="body">
+      <div class="step" id="tourStep"></div>
+      <h3 id="tourTitle"></h3>
+      <p id="tourBody"></p>
+    </div>
+    <div class="nav">
+      <div class="dots" id="tourDots" role="group" aria-label="Walkthrough steps"></div>
+      <button class="back" id="tourBack" type="button">Back</button>
+      <button class="next" id="tourNext" type="button">Next</button>
+    </div>
+  </div>
+
+  <!-- ===================== ANALYSIS ===================== -->
+  <section class="report" id="analysis" aria-labelledby="analysis-title">
+    <h2 id="analysis-title">What the analysis found</h2>
+    <p class="lede">Commercial zoning had the strongest individual relationship with business
+    licence density of the four factors I tested across Vancouver&rsquo;s 127&nbsp;census tracts. On its
+    own it accounts for 59&nbsp;percent of the variation in licence records per square kilometre.
+    Population density, the next strongest, accounts for 51&nbsp;percent. All four together reach
+    71&nbsp;percent.</p>
+    <p>I expected household income to matter most, and weighted it accordingly when I started. It
+    came last for this question, at p&nbsp;0.10, improving the fit by 0.004. It turned out to be far
+    more informative when I asked a different one: where did the City record a higher share of
+    vacant storefronts? There, income is the strongest term in the model, at p below 0.0001.</p>
+    <p>That split is what this piece is built around. Zoning tells you where a shop can open.
+    Income tells you something about whether it stays.</p>
+
+    <h3 data-layer="biz_density">Two ways to look at the same street</h3>
+    <p>To map where businesses cluster, I used City of Vancouver business licence records issued
+    in 2021 for food and drink, retail, personal care and bank branches. Health services are
+    excluded: a physiotherapy clinic is not a shop in the sense this piece means. That leaves
+    7,956&nbsp;qualifying records, which I divided by tract land area. The licence data covers all
+    127&nbsp;tracts.</p>
+    <p>To map vacancy, I used the City&rsquo;s ground-floor storefront inventory, which City staff
+    compile by visual inspection of ground-floor commercial retail units. The City runs it every
+    spring, in March or April, and the 2021&nbsp;wave was completed in March. It reached
+    105&nbsp;tracts. The map shades the 82&nbsp;with at least 20&nbsp;inventoried units and shows coverage
+    separately for the rest. Each unit counts once, regardless of size.</p>
+    <p>Both are 2021 observations. A current leasing assessment would need updated availability,
+    leasable floor area and asking rents, none of which this dataset carries.</p>
+
+    <div class="guess" id="guess">
+      <p class="g-q"><strong>Before the numbers:</strong> four things were measured for every
+      census tract &mdash; population density, transit service, household income, and how much of
+      the tract is zoned for retail. Which one best predicts where Vancouver&rsquo;s shops actually
+      are?</p>
+      <div class="g-opts" role="group" aria-label="Your guess">
+        <button type="button" data-guess="density">Population density</button>
+        <button type="button" data-guess="transit">Transit service</button>
+        <button type="button" data-guess="income">Household income</button>
+        <button type="button" data-guess="zoning">Commercial zoning</button>
+      </div>
+      <p class="g-ans" id="guessAnswer" role="status" hidden></p>
+    </div>
+
+    <h3 data-layer="comm_share">The six findings</h3>
+    <ol class="findings">
+      <li><span class="tag strong">Strong evidence</span>
+        <strong>Commercial zoning is a useful first layer for a corridor review.</strong>
+        Tracts with more land in the selected commercial districts had more qualifying licence
+        records per square kilometre, and the relationship is close: across all 127&nbsp;tracts the
+        two rank-correlate at 0.92. Of the 41&nbsp;tracts with at least 10&nbsp;percent of their area in
+        those districts, none falls below the citywide median of 59&nbsp;records per square kilometre.
+        Adding population density lifts the fit from 0.59 to 0.70. Density, transit and income
+        together reach 0.62, so zoning wins as a single variable rather than against the other
+        three combined.</li>
+      <li><span class="tag strong">Strong evidence</span>
+        <strong>Correcting the zoning layer changed how I read transit.</strong>
+        Scheduled departures land at p&nbsp;0.38 once zoning is measured by areal overlap &mdash; little
+        evidence of a separate relationship. Under the earlier centroid measure transit had looked
+        significant at p&nbsp;0.0012. Commercial zoning and bus service follow the same main streets,
+        which makes their contributions hard to separate at this scale.</li>
+      <li><span class="tag strong">Strong evidence</span>
+        <strong>The same four factors barely reach vacancy.</strong> They account for
+        71&nbsp;percent of the variation in where licence records are and 13&nbsp;percent of the variation
+        in whether storefronts sit empty. Location answers one question well and the other
+        poorly.</li>
+      <li><span class="tag strong">Strong evidence</span>
+        <strong>Higher-income tracts generally had lower recorded vacancy.</strong> Income is the
+        weakest factor for licence density, at p&nbsp;0.10, and the strongest for vacancy, at p below
+        0.0001. Across the 82&nbsp;tracts with at least 20&nbsp;inventoried units, the poorest quartile by
+        income ran 15.8&nbsp;percent vacant against 10.9&nbsp;percent in the richest.</li>
+      <li><span class="tag strong">Strong evidence</span>
+        <strong>Where the bylaw permits retail, licence records are already there.</strong>
+        Permitted-but-unused retail land is rare at this scale. Measured against zoned land rather
+        than tract area, the tracts with the lowest take-up are mostly already more vacant than the
+        city average, which points at demand rather than permission.</li>
+      <li><span class="tag moderate">Moderate evidence</span>
+        <strong>Some established shopping streets exceeded the model&rsquo;s estimates.</strong>
+        Only 25&nbsp;of 127&nbsp;tracts land within 20&nbsp;percent of their fitted licence density. One tract
+        on Commercial&nbsp;Drive holds 130&nbsp;records, 195 per square kilometre, against a fitted 40.
+        Tracts on West&nbsp;Broadway and Main&nbsp;Street come in 6.0 and 4.5&nbsp;times above.</li>
+    </ol>
+
+    <h3 data-layer="comm_share">What this means if you are choosing a site</h3>
+    <p><strong>Screen on commercial zoning first, then population density.</strong> Zoning is not a
+    box to tick at the end of a search. It is the strongest predictor in the data, and it is public
+    and free to download. Density tells you how many people that permission can reach.</p>
+    <p><strong>Do not use transit access as a demand signal.</strong> Good bus service is real and
+    it matters to customers, but in this data it carries no information that commercial zoning does
+    not already carry. Screening on it twice will not improve a shortlist.</p>
+    <p><strong>Treat household income as a risk measure, not a demand measure.</strong> It will not
+    tell you whether a street has enough customers. It is the best single signal here for whether
+    storefronts on that street tend to stay occupied.</p>
+    <p><strong>Check the model-error layer before committing.</strong> Where the actual count sits
+    far from the prediction, these four variables are not the story and local knowledge is doing
+    the work. That is where a site visit earns its cost.</p>
+    <p><strong>Do not act on a single tract with a small survey count.</strong> Below about 40
+    surveyed units the confidence interval is wider than the entire citywide spread. Group up to
+    the corridor or the neighbourhood first.</p>
+    <p><strong>Do not expect to find permitted land sitting unused.</strong> There is almost none.
+    The six tracts where retail permission has gone least taken up are listed below, and most of
+    them are already more vacant than the city average, which makes them a demand problem rather
+    than a zoning one.</p>
+
+    <details class="fold" data-level="standard" data-layer="comm_share">
+      <summary><span class="f-h">Where the bylaw permits retail and little has appeared</span><span class="f-s">Six tracts, and most are already emptier than the city average</span></summary>
+    <p>If zoning is the binding constraint on where retail exists, the obvious next question is
+    whether anywhere in Vancouver is zoned for retail that has not got any. For a planner that is
+    the actionable end of this analysis: permitted land with nothing on it is a lever, and a
+    shortage of permitted land is a different problem entirely.</p>
+    <p>At tract scale, the first answer is that there is very little to find. Commercial zoning and
+    licence density move together almost monotonically, at a rank correlation of
+    __SF_RHO__. Of the __SF_N_ZONED10__&nbsp;tracts zoned at least 10&nbsp;percent commercial,
+    __SF_ZONED10_BELOW_CLAUSE__ below the citywide median of
+    __SF_MEDIAN_BIZ_DENSITY__&nbsp;businesses per square&nbsp;kilometre. Where the bylaw allows
+    ground-floor retail at any scale, retail has arrived.</p>
+    <p>A shortfall only becomes visible when the denominator changes. Businesses per square
+    kilometre <em>of tract</em> is a density measure: it mostly reports how much of the tract is
+    houses. Businesses per square kilometre <em>of commercially zoned land</em> asks something
+    narrower and more useful, which is whether the permission that exists has been taken up. Across
+    the __SF_N_ELIGIBLE__&nbsp;tracts carrying at least 0.05&nbsp;km&sup2; of commercial zoning, the
+    median is __SF_FILL_MEDIAN__&nbsp;businesses per square kilometre of zoned land. These six sit
+    furthest below it.</p>
+    <div class="table-scroll wide">
+      <table class="tbl">
+        <thead><tr><th scope="col">Tract</th><th scope="col">Zoned</th>
+          <th scope="col">Zoned km&sup2;</th><th scope="col">Businesses</th>
+          <th scope="col">Per km&sup2; zoned</th><th scope="col">Vacancy</th></tr></thead>
+        <tbody>__SHORTFALL_ROWS__</tbody>
+      </table>
+    </div>
+    <p class="note">A shaded vacancy figure is at or above the citywide __SF_CITY_VAC__&nbsp;percent.
+    <em>Not rated</em> means fewer than 20&nbsp;surveyed units, where the interval on a rate would be
+    wider than the entire citywide spread.</p>
+    <p><strong>The first row is a measurement artefact and should be read as one.</strong> The
+    Fairview tract on Johnston Street is 92&nbsp;percent zoned because the False Creek schedules
+    cover Granville Island end to end, including the marina, the studios and the light-industrial
+    bays. The City's storefront survey records two units there. Wide commercial zoning over land
+    that was never a shopping street produces a low figure without implying an opportunity. It is
+    the clearest illustration in the file of why an areal zoning measure and a street-level retail
+    measure are not the same quantity.</p>
+    <p>The remaining five are real, and they do not read as vacant land awaiting a tenant. Of the
+    __SF_N_RATABLE__&nbsp;that carry enough surveyed units to rate,
+    __SF_N_ABOVE_CITY_VAC__&nbsp;are already more vacant than the city as a whole. The permitted
+    floorspace is there, some of it is built, and a share of it is sitting empty. On East Hastings
+    in Strathcona nearly a quarter of surveyed units are empty against a citywide
+    __SF_CITY_VAC__&nbsp;percent.</p>
+    <p><strong>What this means for a planner.</strong> On this evidence, upzoning for retail is not
+    the lever these particular places need, because the permission is already granted and partly
+    unused. That is the second finding of this piece arriving from a different direction: zoning
+    governs where retail is possible, and something else — in this data, household income, which is
+    the only input that predicts vacancy — governs whether it holds. A rezoning answers the first
+    question. It does not answer the second.</p>
+    <p class="note">One caution on direction. This is a cross-section of 2021, so it cannot
+    separate a street that never filled from one that filled and then emptied. Both appear here as
+    a low count against a wide permission. Distinguishing them needs the City's licence records
+    over time, which exist back to 2013 and are the obvious next piece of work.</p>
+    </details>
+
+    <details class="fold" data-level="standard" data-layer="comm_share">
+      <summary><span class="f-h">What predicts licence density</span><span class="f-s">Commercial zoning alone accounts for 59&nbsp;percent; transit adds nothing detectable</span></summary>
+    <p>I took the 7,956&nbsp;qualifying business licence records issued in 2021, divided them by
+    <button type="button" class="gl" data-def="A small, stable statistical area used by Statistics Canada, usually 2,500 to 8,000 people. Vancouver has 127&nbsp;of them.">census tract</button> land area, and fitted a regression on that density using four
+    factors: population density, TransLink service levels, household income and commercial
+    zoning.</p>
+    <p>Two storefront datasets appear in this piece and they are not interchangeable. The City&rsquo;s
+    inventory is a physical count, compiled by visual inspection of ground-floor commercial retail
+    units each spring, and it is the only source that records vacancy &mdash; but it only covers
+    surveyed commercial streets. Business licences cover all 127&nbsp;tracts and say nothing about
+    whether a unit is occupied. The map uses licences for the citywide picture and the inventory
+    for anything about vacancy. In any given tract the two counts differ, by design, and they are
+    labelled separately everywhere they appear.</p>
+    <p>Commercial zoning did almost all the work. On its own it accounts for 59&nbsp;percent of the
+    variation in licence density, nearly as much as all four factors together. Population density
+    adds real signal on top of it, lifting the fit to 0.70. Income does not, at p&nbsp;0.10. Transit
+    lands at p&nbsp;0.38 and adds nothing detectable.</p>
+    <div class="table-scroll">
+      <table class="tbl">
+        <thead><tr><th scope="col">Predicting where shops are</th><th scope="col">R&sup2;</th>
+          <th scope="col">Share of variation explained</th></tr></thead>
+        <tbody>
+          <tr><td>Income weighted highest, at 45&nbsp;percent</td><td>0.41</td><td>41&nbsp;percent</td></tr>
+          <tr><td>Density alone</td><td>0.51</td><td>51&nbsp;percent</td></tr>
+          <tr><td>Commercial zoning alone</td><td>0.59</td><td>59&nbsp;percent</td></tr>
+          <tr><td>Density and transit</td><td>0.61</td><td>61&nbsp;percent</td></tr>
+          <tr class="win"><td>All four inputs</td><td>0.71</td><td>71&nbsp;percent</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="src">R&sup2; is the share of the variation in licence density that a model
+    accounts for. A value of 0.71 means the four inputs explain 71&nbsp;percent of why some tracts have
+    more shops than others, leaving 29&nbsp;percent to everything not measured here.</p>
+    <p>The transit result corrects an error in an earlier version of this analysis. Commercial
+    zoning follows the arterials, and the arterials are where the buses run, so a poor zoning
+    measurement left transit standing in for zoning. Once zoning is measured by true areal overlap,
+    the transit coefficient collapses and the effect disappears.</p>
+
+    </details>
+    <details class="fold" data-level="standard" data-layer="vac_rate">
+      <summary><span class="f-h">What predicts whether shops survive</span><span class="f-s">The same four inputs explain only 13&nbsp;percent of vacancy</span></summary>
+    <p>Knowing where shops cluster is not the same as knowing where they last. The same survey
+    records which units sit empty. In 2021, 1,081&nbsp;of those 8,169&nbsp;units were vacant, which is
+    13.2&nbsp;percent of Vancouver's shopfronts.</p>
+    <p>I ran the same four inputs against vacancy instead of presence. A vacancy rate is a
+    proportion rather than a continuous measure, and a 26&nbsp;percent rate from 38&nbsp;units is far less
+    certain than the same rate from 400, so I fitted it as a <button type="button" class="gl" data-def="A regression for proportions. It weights each tract by how many units were surveyed, so a rate from 400&nbsp;units counts for more than one from 38.">binomial model</button> weighted by the number
+    of units surveyed.</p>
+    <div class="table-scroll">
+      <table class="tbl">
+        <thead><tr><th scope="col">Same four inputs</th><th scope="col">Variation explained</th></tr></thead>
+        <tbody>
+          <tr><td>Predicting where shops are</td><td>0.71</td></tr>
+          <tr class="win"><td>Predicting whether they stay open</td><td>0.13</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Location explains more than five times as much about where shops open as about whether they
+    last. That gap is the main finding.</p>
+    <p>It also means 87&nbsp;percent of the variation in vacancy is unexplained by these four variables.
+    Rent, lease terms, how long the operator has been trading and what else is on the street are
+    all absent from this data, and they are the most likely home for most of that unexplained
+    87&nbsp;percent. The remainder is not noise, though, and what sits inside it was not what I
+    expected.</p>
+
+    </details>
+    <details class="fold" data-level="standard" data-layer="median_hh_income">
+      <summary><span class="f-h">Income: no effect on presence, the strongest effect on vacancy</span><span class="f-s">Weakest input for presence at p&nbsp;0.10, strongest for vacancy at p below 0.0001</span></summary>
+    <p>Income contributed almost nothing to predicting where storefronts are. It sits at p&nbsp;0.10 in
+    that model and improves the fit by 0.004. Against vacancy it is the strongest term in the
+    model, at p below 0.0001, and on its own it explains 10&nbsp;percent of the variation in which
+    storefronts sit empty.</p>
+    <div class="table-scroll">
+      <table class="tbl">
+        <thead><tr><th scope="col">Predicting vacancy</th><th scope="col">Coefficient</th>
+          <th scope="col">p</th><th scope="col">Reading</th></tr></thead>
+        <tbody>
+          <tr class="win"><td>Household income</td><td>&minus;0.0114</td><td>&lt;0.0001</td>
+            <td>higher income, less vacancy</td></tr>
+          <tr><td>Population density</td><td>&minus;0.0034</td><td>0.034</td>
+            <td>denser, slightly less vacancy</td></tr>
+          <tr><td>Transit service</td><td>+0.0049</td><td>0.039</td>
+            <td>more service, slightly more vacancy</td></tr>
+          <tr><td>Commercial zoning</td><td>&minus;0.0019</td><td>0.32</td>
+            <td>no detectable effect</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="src">p is the probability of seeing an effect this large if the variable truly had no
+    effect. Below 0.05 is conventionally treated as a real effect; 0.32 and 0.38 mean no detectable
+    effect at this sample size.</p>
+    <p>Grouped into quartiles, the poorest quartile of surveyed tracts runs 15.8&nbsp;percent vacant
+    (CI&nbsp;14.2 to 17.6) against 10.9&nbsp;percent (CI&nbsp;9.6 to 12.4) in the richest. That is a gap of about
+    five points, and the two intervals do not overlap.</p>
+    <p>Notice what swapped places between the two tables. Commercial zoning is the best predictor
+    of where a shop opens and tells you nothing about whether it stays open. Income is the reverse.
+    Zoning decides where retail is possible; it has no bearing on whether it works.</p>
+    <p>Dunbar is the clearest exception. It is one of the two highest-income neighbourhoods in the
+    city, at about $122,000, and runs 20.3&nbsp;percent vacant (CI&nbsp;14.5 to 27.6). By this model it
+    should be among the safest retail streets in Vancouver and it is among the emptiest. Whatever
+    is happening there is not captured by any of these four variables.</p>
+
+    </details>
+    <details class="fold" data-level="standard" data-layer="median_hh_income">
+      <summary><span class="f-h">Why the citywide income correlation is misleading</span><span class="f-s">Is the citywide income correlation real? No, it is composition</span></summary>
+    <p>Across all 127&nbsp;tracts, income correlates with licence density at minus 0.39, which looks
+    like wealthy neighbourhoods repelling business. Split the city into three density bands and
+    most of that disappears: within mid-density tracts the correlation is minus 0.05, and within
+    high-density tracts it is minus 0.12.</p>
+    <p>This is Simpson's paradox. Vancouver's wealthy tracts are also its low-density ones, density
+    is what drives storefront counts, and once density is known the income figure adds almost
+    nothing. Reporting the citywide correlation on its own would have been wrong.</p>
+
+    </details>
+    <details class="fold" data-level="full" data-layer="biz_density">
+      <summary><span class="f-h">Checking for spatial dependence</span><span class="f-s">Do neighbouring tracts bias the result? Checked, and the ranking holds</span></summary>
+    <p>Neighbouring census tracts are not independent observations, which makes ordinary least
+    squares understate the uncertainty. <button type="button" class="gl" data-def="A measure of whether nearby places have similar values. Above zero means clustering, which inflates confidence in an ordinary regression.">Moran's I</button> on the residuals came back at 0.125 with p&nbsp;0.014,
+    confirming the residuals are spatially clustered, so I refitted the model two further ways that
+    account for it.</p>
+    <div class="table-scroll">
+      <table class="tbl">
+        <thead><tr><th scope="col"></th><th scope="col">OLS</th><th scope="col">Spatial lag</th>
+          <th scope="col">Spatial error</th></tr></thead>
+        <tbody>
+          <tr><td>Commercial zoning</td><td>p&nbsp;&lt;0.001</td><td>p&nbsp;&lt;0.001</td><td>p&nbsp;&lt;0.001</td></tr>
+          <tr><td>Density</td><td>p&nbsp;&lt;0.001</td><td>p&nbsp;&lt;0.001</td><td>p&nbsp;&lt;0.001</td></tr>
+          <tr><td>Income</td><td>p&nbsp;0.10</td><td>p&nbsp;0.10</td><td>p&nbsp;0.05</td></tr>
+          <tr><td>Transit</td><td>p&nbsp;0.38</td><td>p&nbsp;0.42</td><td>p&nbsp;0.19</td></tr>
+          <tr><td>Model fit</td><td>0.710</td><td>0.716</td><td>0.709</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Zoning and density hold in all three specifications and transit fails in all three. Income
+    is the only term that moves, reaching the edge of significance under the spatial error model.
+    The defensible statement is that income is never a positive predictor of licence density,
+    and depending on the specification it is either null or weakly negative.</p>
+
+    <figure>
+      <div id="scatter"></div>
+      <span id="scatter-read" role="status"></span>
+      <figcaption>Each mark is one census tract. Storefront density runs on a log scale because it
+      spans one per square kilometre to over a thousand. Tracts far from the trend are where the
+      model is failing, which is what the next section is about.</figcaption>
+    </figure>
+
+    </details>
+    <details class="fold" data-level="standard" data-layer="ratio">
+      <summary><span class="f-h">Where the model fails, and what that tells you</span><span class="f-s">Only 25&nbsp;of 127&nbsp;tracts land near their fitted value; the rest are the interesting ones</span></summary>
+    <p>A fit of 0.71 leaves roughly a third of the variation unexplained, and that third is not
+    spread evenly. Only 25&nbsp;of the 127&nbsp;tracts land within 20&nbsp;percent of their fitted licence
+    density. Twenty-three carry at least twice what the model expects and eighteen carry less than
+    half.</p>
+    <p>The tracts that most exceed prediction are Vancouver's established shopping streets.</p>
+    <div class="table-scroll">
+      <table class="tbl">
+        <thead><tr><th scope="col">Tract</th><th scope="col">Observed records/km&sup2;</th>
+          <th scope="col">Predicted</th><th scope="col">Ratio</th></tr></thead>
+        <tbody>
+          <tr class="win"><td>Mount Pleasant &middot; W Broadway</td><td>226</td><td>37</td><td>6.0&times;</td></tr>
+          <tr><td>Grandview-Woodland &middot; Commercial Drive</td><td>195</td><td>40</td><td>4.8&times;</td></tr>
+          <tr><td>Riley Park &middot; Main St</td><td>104</td><td>22</td><td>4.5&times;</td></tr>
+          <tr><td>Fairview &middot; W Broadway</td><td>254</td><td>68</td><td>3.7&times;</td></tr>
+          <tr><td>Kitsilano &middot; W 4th Ave</td><td>175</td><td>48</td><td>3.6&times;</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>These tracts have less commercial zoning than the city average, 10.3&nbsp;percent against 12.9,
+    and lower population density, 7,500 people per square kilometre against 9,300. They beat the
+    model while scoring below average on the inputs that drive it.</p>
+    <p>The explanation is geometric. Every variable in this model is areal: a share of a tract, or
+    a count per square kilometre. Retail does not spread evenly across an area, it runs along
+    streets. Commercial Drive is
+    one street inside a tract that is mostly houses, so spreading its zoning across the tract makes
+    the figure look modest while the street itself is continuous shopfront for two kilometres.
+    Shops also cluster near other shops, and none of the four inputs measure that. The result is
+    that the model systematically underestimates commercial strips and overestimates evenly zoned
+    districts.</p>
+    <p>This is why the model-error layer is the one worth using in practice. The predicted map
+    tells you where the fundamentals support retail. The error map tells you where something not in
+    the data is driving the outcome, and that something is often what a tenant is paying for: an
+    established high street, a transit interchange, a destination that pulls people past the door.
+    Large shortfalls and large surpluses are both worth investigating. Tracts near 1.0 behave as
+    the model expects and need no further work.</p>
+
+    </details>
+    <details class="fold" data-level="full">
+      <summary><span class="f-h">Does the result depend on how the tracts are drawn?</span><span class="f-s">Does the result survive different tract boundaries? Yes, zoning leads at every scale</span></summary>
+    <p>Census tracts are drawn to hold similar populations, which makes them an awkward unit for
+    studying density. This is the <button type="button" class="gl" data-def="The result of an area-based analysis can change if you redraw the boundaries or change their size. Testing both is how you show the finding is not an artefact of the map.">modifiable areal unit problem</button>, and it has two parts: the answer
+    can change with the scale of the units, and it can change with where their boundaries fall. I
+    tested both.</p>
+    <p>On scale, I refitted the model on the City's 22 local areas instead of 127&nbsp;tracts. The fit
+    rose from 0.71 to 0.85. That is the expected aggregation effect and it is worth stating
+    plainly: the headline number depends on the scale of the units, and a coarser map would have
+    let me claim more.</p>
+    <p>On boundaries, I generated 200 random contiguous re-aggregations of the tracts at three
+    resolutions and refitted each one.</p>
+    <div class="table-scroll">
+      <table class="tbl">
+        <thead><tr><th scope="col">Random re-aggregation</th><th scope="col">Median R&sup2;</th>
+          <th scope="col">5th to 95th</th><th scope="col">Income significant</th></tr></thead>
+        <tbody>
+          <tr><td>90 zones</td><td>0.72</td><td>0.68 to 0.76</td><td>12% of runs</td></tr>
+          <tr><td>60 zones</td><td>0.75</td><td>0.69 to 0.81</td><td>9% of runs</td></tr>
+          <tr><td>40 zones</td><td>0.80</td><td>0.70 to 0.86</td><td>4% of runs</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The fit climbs as the units get coarser, as it must. The ranking of the inputs does not
+    change: zoning leads at every resolution. Income is the term that wobbles, clearing p&nbsp;0.05 in
+    4 to 12&nbsp;percent of random zonings. At the finest resolution that is above the 5&nbsp;percent you
+    would expect by chance, so I will not call it an artefact. The fair reading is that income is a
+    weak effect on presence, sometimes detectable and never large, which is a much weaker claim
+    than the one it supports about vacancy.</p>
+
+    </details>
+    <details class="fold" data-level="standard">
+      <summary><span class="f-h">What this analysis does not show</span><span class="f-s">Eleven things this analysis does not show</span></summary>
+    <ul>
+      <li><strong>Vacancy is measured only on surveyed streets.</strong> The City inspects commercial
+        corridors rather than the whole city, so the vacancy analysis runs on the 82&nbsp;tracts with at
+        least 20 surveyed units rather than all 127.</li>
+      <li><strong>Single-tract vacancy rates are noisy.</strong> The median tract carries a 95&nbsp;percent interval of plus or minus 7&nbsp;points. Select any tract and the panel shows its
+        interval next to the rate. Trust the grouped figures over individual comparisons.</li>
+      <li><strong>A null result here rules out moderate effects, not every effect.</strong> With 82&nbsp;tracts this design can detect a correlation of about 0.31 or stronger. Commercial zoning
+        fell below that against vacancy, so the correct statement is that it is not a strong
+        predictor of vacancy, not that it is irrelevant.</li>
+      <li><strong>The zoning measure is areal, not parcel-level.</strong> I rasterised the city's
+        commercial district polygons to 50 metre cells and summed them into tracts, which holds
+        total zoned area accurate to about half a percent but carries more error near tract
+        boundaries. An earlier version assigned each zoning polygon to the tract containing its
+        centroid, which placed a 1.28&nbsp;km&sup2; downtown district inside a 0.86&nbsp;km&sup2; tract and
+        left several downtown tracts reading zero percent commercial. The figures here are the
+        corrected ones, and that correction is what removed transit from the model.</li>
+      <li><strong><button type="button" class="gl" data-def="Comprehensive Development districts: site-specific Vancouver zones written one at a time, each with its own permitted uses.">CD-1</button> districts are excluded.</strong> Vancouver has over 900 site-specific
+        comprehensive development zones, and establishing whether each permits retail means reading
+        its own bylaw. Excluding them is a defensible choice rather than a fact about the city, and
+        it means the zoning figure understates permitted retail in redeveloped areas.</li>
+      <li><strong>2021 was a pandemic year.</strong> Vacancy was elevated and probably unevenly so,
+        with downtown and hospitality hit hardest. A 2019 or 2024 cut could look different.</li>
+      <li><strong>The transit data is newer than everything else.</strong> Census and survey are
+        2021 while the <button type="button" class="gl" data-def="General Transit Feed Specification, the open format transit agencies publish timetables in.">GTFS</button> feed is 2026, because no 2021 TransLink feed is publicly archived.
+        Rerunning with stop density instead of departure frequency, which barely changes year to
+        year, gives the same answer. The two measures correlate at 0.91.</li>
+      <li><strong>Part of the density relationship is mechanical.</strong> Denser built form means
+        more ground-floor units, so some of the correlation is structural rather than behavioural.</li>
+      <li><strong>Income is measured where people sleep.</strong> Downtown's daytime population
+        spends money that resident income never captures.</li>
+      <li><strong>The input scales cap at 100.</strong> Twenty tracts reach 100 on density and
+        eight on transit, so the top of each range is compressed.</li>
+      <li><strong>2021 is the most recent census.</strong> The 2026 counts release on 10 February
+        2027 and income on 14 July 2027.</li>
+    </ul>
+
+    </details>
+    <details class="fold" data-level="full">
+      <summary><span class="f-h">Every neighbourhood</span><span class="f-s">Every neighbourhood, as a table</span></summary>
+    <p>The map encodes value as colour, so the same figures are repeated here as text.</p>
+    <div class="table-scroll wide" tabindex="0" aria-label="Scrollable neighbourhood results">
+      <table class="tbl" id="areaTable">
+        <thead><tr><th scope="col">Neighbourhood</th><th scope="col">Pop.</th><th scope="col">Density</th>
+          <th scope="col">Income</th><th scope="col">Zoned</th><th scope="col">Shops/km&sup2;</th>
+          <th scope="col">Vacant</th><th scope="col">95% CI</th><th scope="col">Score</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="src">Density is people per square kilometre. Zoned is the share of neighbourhood area
+    in a commercial district schedule. The income column is a population-weighted mean of tract
+    medians rather than a true neighbourhood median, because medians cannot be averaged. Vacant is
+    the share of surveyed ground-floor units recorded as empty.</p>
+    </details>
+  </section>
+
+  <!-- ===================== METHODS ===================== -->
+  <section class="report" id="methods" aria-labelledby="methods-title">
+    <h2 id="methods-title">Methods and sources</h2>
+
+    <p id="validation-counts" class="src"></p>
+
+    <details class="fold" data-level="standard">
+      <summary><span class="f-h">How vacancy is measured</span><span class="f-s">A physical count of ground-floor doors, not a leasing statistic</span></summary>
+    <p>Recorded vacancy is vacant storefront units divided by inventoried units, each unit counted
+    once. It is a physical count of ground floor doors in spring 2021, not a leasing statistic. A
+    leasing analysis would need current availability, leasable area and asking rents, which this
+    dataset does not carry.</p>
+
+    <details open>
+      <summary>Does the 20-unit display cutoff change the answer?</summary>
+      <p>The map colours a tract by vacancy only where at least 20&nbsp;units were inventoried. Tracts below
+      that still show their counts when selected. Below is the citywide pooled rate at three different
+      cutoffs, so you can see how much the headline depends on where I drew that line.</p>
+      <div class="table-scroll wide" tabindex="0" aria-label="Scrollable coverage sensitivity results">
+        <table class="tbl"><thead><tr><th scope="col">Minimum units per tract</th>
+          <th scope="col">Tracts included</th><th scope="col">Vacant / inventoried</th>
+          <th scope="col">Inventory retained</th><th scope="col">Pooled vacancy</th></tr></thead>
+          <tbody id="sensitivity-table"></tbody></table>
+      </div>
+      <p class="src">Pooled rates divide summed vacant counts by summed inventory counts. The citywide
+      figure barely moves, which is the point. This tests the descriptive headline, not the stability of
+      individual tract rankings, which the confidence intervals handle instead.</p>
+    </details>
+
+    <details>
+      <summary>Geography, provenance and limits</summary>
+      <p><strong>Classification.</strong> Every choropleth here uses manual class breaks rather than quantiles or natural breaks, chosen so the six classes hold roughly even numbers of tracts while landing on round, readable values. Fixed breaks rather than ones derived from this data mean the classes stay comparable between layers and would stay comparable if another city were added. The model-error layer is the exception: it is diverging, centred on 1.0, with symmetric breaks either side so that "twice as many shops as predicted" and "half as many" occupy mirrored classes. The display projection is equirectangular with the x axis scaled by the cosine of 49.25&deg;N; BC Albers (EPSG:3005) would be the conventional choice and is visually indistinguishable at the extent of one city. Every area figure behind the numbers was computed in EPSG:3347, not in the display projection.</p>
+      <p><strong>Geography.</strong> Map cells are 2021 census tracts. Neighbourhood figures group the
+      tracts falling in each City local area, so they are close to but not identical with the City's own
+      neighbourhood boundaries. Street labels describe the main commercial street in each tract and are
+      there to orient the reader. The City geocodes storefronts to parcel centroids, so different
+      addresses can share coordinates.</p>
+      <p><strong>Licensed businesses.</strong> Consumer-facing business licence records from the City's
+      2013 to 2024 licence dataset, filtered to the 2021 issue year and to storefront categories: food
+      and drink, retail, personal care and bank branches. Health services are excluded, because a
+      physiotherapy clinic is not a shop in the sense this piece means. Licence counts cover the whole
+      city, unlike the storefront survey.</p>
+      <p><strong>Commercial zoning.</strong> The share of tract area in a district schedule that permits
+      ground floor retail: C, DD, FCCDD, CWD, HA, IC, DEOD, MC and FC. I rasterised those polygons to
+      50 metre cells and summed the cells into tracts. Total zoned area is conserved to about half a
+      percent. Site eligibility for a specific address still requires the parcel's own zoning.</p>
+      <p><strong>Zoning QA.</strong> An earlier build assigned each zoning polygon to the tract holding
+      its centroid. That put a 1.28&nbsp;km&sup2; district inside a 0.86&nbsp;km&sup2; tract, produced a tract at
+      404&nbsp;percent commercial that a clip at 100 was hiding, and left several downtown tracts reading
+      zero. The rasterised allocation in this build fixes it. <code>build.py</code> now raises if zoned
+      area ever exceeds a tract's own area, so the same error cannot return silently.</p>
+      <p><strong>The storefront join.</strong> One survey grid cell sat exactly on a tract boundary and
+      was counted into both tracts under a <code>within</code> join; another fell a fraction of a metre
+      outside every polygon and was dropped. The pipeline now uses a nearest join with a deduplication,
+      and asserts its totals against the City's published 8,169&nbsp;units and 1,081 vacancies.</p>
+      <p><strong>Intervals.</strong> Tract and neighbourhood vacancy carry 95&nbsp;percent <button type="button" class="gl" data-def="A method for putting a confidence interval around a proportion that stays sensible when counts are small or rates near zero.">Wilson</button> binomial
+      intervals, computed in the page from the counts you can download. They describe count precision
+      only. Survey coverage, spatial clustering and year to year change are separate problems and the
+      intervals say nothing about them.</p>
+      <p><strong>Projection.</strong> The map draws in an equirectangular projection with the x axis
+      scaled by the cosine of 49.25&deg;N. At the scale of one city that is visually indistinguishable
+      from a conformal projection. Every area calculation behind the numbers was done in Statistics
+      Canada Lambert (EPSG:3347), not in this display projection.</p>
+    </details>
+
+    </details>
+    <details class="fold" data-level="full">
+      <summary><span class="f-h">Reproducing it</span><span class="f-s">Two scripts rebuild the data and re-derive every figure on this page</span></summary>
+    <p class="src">
+      <code>build.py --check</code> lists every source file and where to download it, then
+      <code>build.py</code> runs the seven stages offline. <code>2026-11-30-verify-published-figures.py</code>
+      re-derives every number in this page from the tract file and fails on any mismatch. Score =
+      (density &times; 0.5) + (commercial zoning &times; 0.5), each against a fixed reference of 15,000
+      people per square kilometre and 50&nbsp;percent of tract area zoned commercial, capped at 100. Fixed
+      references rather than min and max, so scores stay comparable if other cities are added. Transit
+      was in this score until the zoning measurement was corrected.
+    </p>
+
+    </details>
+    <h3>Download the tract data</h3>
+    <div class="downloads">
+      <button id="download-csv" type="button">Download CSV</button>
+      <button id="download-geojson" type="button">Download GeoJSON</button>
+    </div>
+    <p class="src">Both are built in the browser from the same object the map draws, so the published
+    figures and the downloadable ones cannot drift apart. <code>units</code> and <code>vacant</code>
+    reproduce every rate shown; <code>surveyed</code> is the 20-unit display flag.</p>
+
+    <details class="fold" data-level="standard">
+      <summary><span class="f-h">Glossary</span><span class="f-s">Eight terms used in this report</span></summary>
+    <dl class="glossary">
+      <div><dt>census tract</dt><dd>A small, stable statistical area used by Statistics Canada, usually 2,500 to 8,000 people. Vancouver has 127&nbsp;of them.</dd></div>
+      <div><dt>R&sup2;</dt><dd>The share of variation a model accounts for. 0.71 means the inputs explain 71% of why some tracts have more shops than others.</dd></div>
+      <div><dt>binomial model</dt><dd>A regression for proportions. It weights each tract by how many units were surveyed, so a rate from 400&nbsp;units counts for more than one from 38.</dd></div>
+      <div><dt>Moran's I</dt><dd>A measure of whether nearby places have similar values. Above zero means clustering, which inflates confidence in an ordinary regression.</dd></div>
+      <div><dt>modifiable areal unit problem</dt><dd>The result of an area-based analysis can change if you redraw the boundaries or change their size. Testing both is how you show the finding is not an artefact of the map.</dd></div>
+      <div><dt>Wilson</dt><dd>A method for putting a confidence interval around a proportion that stays sensible when counts are small or rates near zero.</dd></div>
+      <div><dt>CD-1</dt><dd>Comprehensive Development districts: site-specific Vancouver zones written one at a time, each with its own permitted uses.</dd></div>
+      <div><dt>GTFS</dt><dd>General Transit Feed Specification, the open format transit agencies publish timetables in.</dd></div>
+    </dl>
+
+    </details>
+    <details class="fold" data-level="full">
+      <summary><span class="f-h">Sources</span><span class="f-s">City of Vancouver, Statistics Canada and TransLink, with links</span></summary>
+    <ul>
+      <li>City of Vancouver Open Data:
+        <a href="https://opendata.vancouver.ca/explore/dataset/storefronts-inventory/">storefronts inventory</a>,
+        <a href="https://opendata.vancouver.ca/explore/dataset/business-licences-2013-to-2024/">business licences 2013 to 2024</a>,
+        <a href="https://opendata.vancouver.ca/explore/dataset/zoning-districts-and-labels/">zoning districts and labels</a> and
+        <a href="https://opendata.vancouver.ca/explore/dataset/local-area-boundary/">local area boundaries</a>.</li>
+      <li>Statistics Canada,
+        <a href="https://www12.statcan.gc.ca/census-recensement/2021/dp-pd/prof/index.cfm?Lang=E">2021 Census Profile</a>
+        (98-401-X2021007) at census tract level and
+        <a href="https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/index2021-eng.cfm">2021 cartographic boundary files</a>.</li>
+      <li>TransLink <a href="https://www.translink.ca/about-us/doing-business-with-translink/app-developer-resources">static GTFS</a>,
+        feed 26JUN_20260814. Route and arrival data used in this product is provided by permission of TransLink.</li>
+    </ul>
+    <p class="src">Tract populations sum to Statistics Canada's published subdivision total for
+    Vancouver exactly, at 662,248. The City's census memo reports a 2020 median household income of
+    $82,000, consistent with the tract figures used here.</p>
+    </details>
+  </section>
+
+  </div>
+  </div>
+
+  <footer>Christine Peng &middot; Independent geospatial portfolio project &middot; Vancouver, BC</footer>
+</main>
+
+<div id="gl-pop" role="tooltip" hidden></div>
+<noscript><p class="wrap">This map needs JavaScript. The full analysis, every table and the methods
+are above and need nothing.</p></noscript>
+
+<script>
+const DATA = __GEOJSON__;
+const AREAS = __AREAS__;
+const ANNOTATIONS = __ANNOTATIONS__;
+
+/* ---------- palettes ----------
+   Colour says which question a variable answers, not which variable it is.
+     terracotta  explains where retail IS      (predicted, actual, zoning, density)
+     slate       explains whether it SURVIVES  (vacancy, income)
+     olive       explains neither              (transit)
+     diverging   where the model is WRONG      (residual)
+   Only one ramp is on screen at a time, so the families never have to be told
+   apart. Each is monotonic in CIELAB lightness and stays ordered under
+   deuteranopia and protanopia, which is the only property the data depends on. */
+const TERRA=['#f4e5d6','#e1bfa4','#cb9977','#ae7252','#854730','#59271d'];
+const SLATE=['#e5edf3','#c5d6e3','#9bb8cd','#6e97b3','#426c8a','#264961'];
+const OLIVE=['#f0eee0','#dcdcbc','#bfc096','#9ca06c','#73794c','#464d2e'];
+// Diverging, built from the two sequential families so it belongs to the system:
+// cool = fewer shops than predicted, warm = more. Neutral paper at the middle.
+const DIVERGE=['#264961','#6e97b3','#c5d6e3','#f2efe6','#e1bfa4','#ae7252','#59271d'];
+
+const int0=new Intl.NumberFormat('en-CA',{maximumFractionDigits:0});
+const dec1=new Intl.NumberFormat('en-CA',{minimumFractionDigits:1,maximumFractionDigits:1});
+const n0=v=>int0.format(v);
+const pct=v=>dec1.format(v)+'%';
+const money=v=>'$'+int0.format(v);
+const shortNum=v=>v>=1000?(v/1000)+'k':String(v);
+
+const METRICS={
+  score_v2:{label:'Zoning and density index',unit:'0 to 100 \u00b7 combined zoning and population density',
+    breaks:[15,25,35,50,70],colors:TERRA,format:v=>int0.format(v)+' / 100',tick:v=>String(v),
+    short:'Predicted'},
+  biz_density:{label:'Licence density',unit:'qualifying 2021 licence records per km\u00b2 of tract area',
+    breaks:[20,50,100,250,500],colors:TERRA,format:v=>n0(v)+' / km\u00b2',tick:shortNum,
+    short:'Licence density'},
+  ratio:{label:'Observed vs fitted',unit:'(observed density + 1) \u00f7 (fitted density + 1)',
+    breaks:[0.5,0.7,0.85,1.2,1.45,2],colors:DIVERGE,
+    format:v=>v>=1?dec1.format(v)+'\u00d7 more than predicted':dec1.format(1/v)+'\u00d7 fewer than predicted',
+    tick:v=>v+'\u00d7',
+    short:'Model error',diverging:true},
+  vac_rate:{label:'Recorded vacancy',unit:'share of inventoried units recorded vacant \u00b7 March 2021',
+    breaks:[5,10,15,20,25],colors:SLATE,format:pct,tick:v=>v+'%',gated:true,
+    short:'Vacancy'},
+  comm_share:{label:'Commercial zoning',unit:'share of tract in selected commercial districts',
+    breaks:[2,6,12,22,45],colors:TERRA,format:pct,tick:v=>v+'%',
+    short:'Zoning'},
+  density:{label:'Population density',unit:'residents per km\u00b2 \u00b7 2021 Census',
+    breaks:[3000,5000,8000,15000,25000],colors:TERRA,format:v=>n0(v)+' / km\u00b2',tick:shortNum,
+    short:'Density'},
+  median_hh_income:{label:'Household income',
+    unit:'median household income, 2020 \u00b7 2021 Census',
+    breaks:[60000,75000,90000,105000,125000],colors:SLATE,format:money,tick:shortNum,
+    short:'Income'},
+  transit_density:{label:'Transit service',
+    unit:'scheduled weekly departures per km\u00b2 \u00b7 2026 feed',
+    breaks:[5000,10000,17500,30000,50000],colors:OLIVE,format:v=>n0(v)+' / km\u00b2',tick:shortNum,
+    short:'Transit'}
+};
+
+const byId=id=>document.getElementById(id);
+const features=DATA.features;
+const tracts=features.map(f=>f.properties);
+const tractsById=new Map(tracts.map(t=>[t.CTUID,t]));
+const areas=[...AREAS].sort((a,b)=>a.local_area.localeCompare(b.local_area));
+const areasByName=new Map(areas.map(a=>[a.local_area,a]));
+const totals=new Map(areas.map(a=>[a.local_area,{units:0,vacant:0}]));
+tracts.forEach(t=>{const x=totals.get(t.local_area); x.units+=t.units; x.vacant+=t.vacant;});
+const tractOrder=[...tracts].sort((a,b)=>a.local_area.localeCompare(b.local_area)||
+  (a.main_street||'').localeCompare(b.main_street||'')||a.CTUID.localeCompare(b.CTUID));
+const counts=tracts.reduce((s,t)=>{
+  s.units+=t.units; s.vacant+=t.vacant;
+  s.displayed+=Number(Boolean(t.surveyed));
+  s.small+=Number(t.units>0&&!t.surveyed);
+  s.none+=Number(t.units===0);
+  return s;},{units:0,vacant:0,displayed:0,small:0,none:0});
+
+let metric='score_v2', selectedId='', comparisonActive=false;
+const comparison=['Dunbar-Southlands','Strathcona'];
+const metricButtons=[...document.querySelectorAll('[data-metric]')];
+
+/* ---------- map ---------- */
+const svg=byId('map');
+const NS='http://www.w3.org/2000/svg';
+const svgEl=(name,attrs)=>{const el=document.createElementNS(NS,name);
+  Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v)); return el;};
+// Equirectangular, x scaled by cos(49.25N). Indistinguishable from conformal at
+// city scale. Every area figure behind the numbers was computed in EPSG:3347.
+const projected=([lon,lat])=>[(lon+123.27)*Math.cos(49.25*Math.PI/180)*6000,(49.32-lat)*6000];
+const rings=f=>f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;
+
+const shapes=new Map(), geom=new Map();
+let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+for(const f of features){
+  const t=f.properties;
+  const d=rings(f).flatMap(poly=>poly.map(ring=>{
+    const pts=ring.map(projected);
+    for(const [x,y] of pts){minX=Math.min(minX,x);maxX=Math.max(maxX,x);
+                            minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
+    return 'M'+pts.map(p=>p.map(v=>v.toFixed(2)).join(',')).join('L')+'Z';
+  })).join('');
+  geom.set(t.CTUID,d);
+  const path=svgEl('path',{d,class:'tract','fill-rule':'evenodd'});
+  const title=svgEl('title',{});
+  path.append(title);
+  shapes.set(t.CTUID,{path,title});
+  path.addEventListener('click',()=>{
+    if(moved)return;
+    if(byId('tract-search').value){byId('tract-search').value='';renderTractOptions();}
+    selectTract(t.CTUID);
+  });
+  byId('tract-shapes').append(path);
+}
+const margin=28;
+const baseView={x:minX-margin,y:minY-margin,w:maxX-minX+2*margin,h:maxY-minY+2*margin};
+let view={...baseView}, zoom=1, drag=null, moved=false;
+const PLACES=[['Downtown',-123.119,49.283],['West End',-123.138,49.288],
+  ['Strathcona',-123.088,49.279],['Kitsilano',-123.164,49.266],['Dunbar',-123.180,49.240],
+  ['Mount Pleasant',-123.100,49.259],['Kerrisdale',-123.152,49.223],['Sunset',-123.092,49.220],
+  ['Hastings-Sunrise',-123.044,49.268],['Killarney',-123.048,49.220]];
+for(const [name,lon,lat] of PLACES){
+  const [x,y]=projected([lon,lat]);
+  const el=svgEl('text',{x,y,class:'place'});
+  el.textContent=name;
+  byId('map-places').append(el);
+}
+var notesReady=false;
+function scaleText(){
+  const r=svg.getBoundingClientRect();
+  if(!r.width||!r.height)return;
+  // preserveAspectRatio="meet" fits the whole viewBox, so the limiting axis sets
+  // the scale. Use the larger ratio or the text comes out undersized.
+  const k=Math.max(view.w/r.width, view.h/r.height);
+  const set=(sel,px,stroke)=>document.querySelectorAll(sel).forEach(el=>{
+    if(px!=null)el.setAttribute('font-size',(px*k).toFixed(2));
+    el.setAttribute('stroke-width',(stroke*k).toFixed(2));
+  });
+  set('#map-places text',13,3);
+  set('#map-notes text',null,3.2);
+}
+addEventListener('resize',()=>{scaleText();});
+fitFrame();
+// The city is a fixed shape; letting the frame take that shape means no part of
+// the map area is wasted on empty background.
+function fitFrame(){
+  const frame=document.querySelector('.map-frame');
+  if(!matchMedia('(min-width:1101px)').matches){
+    frame.classList.remove('fitted'); frame.style.aspectRatio=''; return;
+  }
+  frame.classList.add('fitted');
+  frame.style.aspectRatio=(baseView.w/baseView.h).toFixed(4);
+}
+addEventListener('resize',fitFrame);
+function updateView(){
+  svg.setAttribute('viewBox',[view.x,view.y,view.w,view.h].join(' '));
+  scaleText();
+  if(notesReady)renderNotes();   // guarded: updateView runs before the notes layer exists
+  svg.classList.toggle('zoomed',zoom>1);
+  byId('zoom-out').disabled=zoom<=1;
+  byId('zoom-in').disabled=zoom>=4;
+}
+function clampView(){
+  view.x=Math.max(baseView.x,Math.min(baseView.x+baseView.w-view.w,view.x));
+  view.y=Math.max(baseView.y,Math.min(baseView.y+baseView.h-view.h,view.y));
+}
+function setZoom(next){
+  const cx=view.x+view.w/2, cy=view.y+view.h/2;
+  zoom=Math.min(4,Math.max(1,next));
+  view.w=baseView.w/zoom; view.h=baseView.h/zoom;
+  view.x=cx-view.w/2; view.y=cy-view.h/2;
+  clampView(); updateView();
+}
+svg.addEventListener('pointerdown',e=>{
+  moved=false;
+  if(zoom===1||e.button!==0)return;
+  const m=svg.getScreenCTM(); if(!m)return;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,vx:view.x,vy:view.y,scale:m.a};
+});
+svg.addEventListener('pointermove',e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+  if(!moved&&Math.hypot(dx,dy)<5)return;
+  if(!moved){moved=true;svg.setPointerCapture(e.pointerId);svg.classList.add('dragging');}
+  view.x=drag.vx-dx/drag.scale; view.y=drag.vy-dy/drag.scale;
+  clampView(); updateView();
+});
+const endDrag=()=>{drag=null;svg.classList.remove('dragging');};
+svg.addEventListener('pointerup',endDrag);
+svg.addEventListener('pointercancel',endDrag);
+svg.addEventListener('pointerleave',()=>{if(!moved)endDrag();});
+byId('zoom-in').addEventListener('click',()=>setZoom(zoom*1.4));
+byId('zoom-out').addEventListener('click',()=>setZoom(zoom/1.4));
+byId('reset-map').addEventListener('click',()=>setZoom(1));
+updateView();
+
+/* ---------- statistics computed in the page ---------- */
+const rate=(v,u)=>u?100*v/u:null;
+function wilson(v,u){
+  const p=v/u, z=1.959963984540054, c=z*z/u, den=1+c;
+  const centre=(p+c/2)/den;
+  const half=z*Math.sqrt((p*(1-p)+c/4)/u)/den;
+  return [100*Math.max(0,centre-half),100*Math.min(1,centre+half)];
+}
+const interval=(lo,hi)=>dec1.format(lo)+'–'+dec1.format(hi)+'%';
+
+function vacancyStatus(t){
+  if(t.units===0)return 'No units inventoried';
+  if(!t.surveyed)return 'Fewer than 20 surveyed';
+  return pct(rate(t.vacant,t.units));
+}
+const mapValue=t=>metric==='vac_rate'?vacancyStatus(t):METRICS[metric].format(t[metric]);
+function mapColor(t){
+  const L=METRICS[metric];
+  if(L.gated&&t.units===0)return 'url(#no-records)';
+  if(L.gated&&!t.surveyed)return '#ded7c6';
+  const v=metric==='vac_rate'?rate(t.vacant,t.units):t[metric];
+  return L.colors[L.breaks.filter(b=>v>=b).length];
+}
+function renderMap(){
+  for(const t of tracts){
+    const {path,title}=shapes.get(t.CTUID);
+    path.setAttribute('fill',mapColor(t));
+    title.textContent=t.local_area+' · '+t.CTUID+' · '+mapValue(t);
+  }
+}
+function renderOutlines(){
+  const layer=byId('map-focus');
+  layer.replaceChildren();
+  if(comparisonActive){
+    comparison.forEach((name,i)=>{
+      const d=tracts.filter(t=>t.local_area===name).map(t=>geom.get(t.CTUID)).join('');
+      layer.append(svgEl('path',{d,class:'focus-case'}));
+      layer.append(svgEl('path',{d,class:i===1?'cmp-b':'cmp-a'}));
+    });
+  }
+  if(selectedId){
+    const d=geom.get(selectedId);
+    layer.append(svgEl('path',{d,class:'focus-case'}));
+    layer.append(svgEl('path',{d,class:'focus-core'}));
+  }
+  byId('map-tag').textContent=comparisonActive
+    ? 'A · '+comparison[0]+'   |   B · '+comparison[1]
+    : 'Census tracts: Statistics Canada · Data: City of Vancouver';
+}
+function renderLegend(){
+  const L=METRICS[metric], tick=L.tick||n0;
+  const ranges=L.colors.map((c,i)=>{
+    if(i===0)return '< '+tick(L.breaks[0]);
+    const lo=tick(L.breaks[i-1]);
+    return i===L.breaks.length?lo+'+':lo+' to <'+tick(L.breaks[i]);
+  });
+  const bins=L.colors.map((c,i)=>
+    '<div class="legend-bin"><i class="swatch" style="background:'+c+'" aria-hidden="true"></i>'+
+    ranges[i].replaceAll('<','&lt;')+'</div>').join('');
+  const coverage=L.gated
+    ? '<div class="coverage-key"><span><i class="hatch" aria-hidden="true"></i>No units inventoried</span>'+
+      '<span><i class="toofew" aria-hidden="true"></i>Fewer than 20, too few to rate</span></div>':'';
+  const el=byId('legend');
+  el.style.setProperty('--bins',L.colors.length);
+  const mid=L.diverging
+    ? '<div class="coverage-key diverge-key"><span>&larr; fewer shops than predicted</span>'+
+      '<span><i style="background:'+L.colors[3]+';border:1px solid var(--baseline)" aria-hidden="true"></i>'+
+      'about as predicted</span><span>more shops than predicted &rarr;</span></div>':'';
+  el.innerHTML='<div class="legend-heading"><strong>'+L.label+'</strong><small>'+
+    L.unit+'</small></div><div class="legend-bins">'+bins+'</div>'+coverage+mid;
+}
+function setMetric(key,push){
+  metric=key;
+  if(typeof extraKeys!=='undefined'&&extraKeys.includes(key)&&extra.hidden)showExtra(true);
+  metricButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.metric===key)));
+  renderMap(); renderLegend(); renderDetail(); renderNotes();
+  if(push!==false)writeHash();
+}
+metricButtons.forEach(b=>b.addEventListener('click',()=>setMetric(b.dataset.metric)));
+
+
+/* ---------- annotations ----------
+   Two notes per primary layer, anchored on a real tract and captioned with a
+   figure computed at build time. They are what tells a reader who does not know
+   Vancouver where to look. */
+const notesLayer=byId('map-notes');
+let notesOn=true;
+notesReady=true;
+function renderNotes(){
+  notesLayer.replaceChildren();
+  const set=ANNOTATIONS[metric];
+  notesLayer.hidden=!notesOn||!set;
+  if(!notesOn||!set)return;
+  const box=svg.getBoundingClientRect();
+  if(!box.width||!box.height)return;
+  // viewBox units per rendered pixel, so type and spacing hold their real size
+  // at every zoom level
+  const k=Math.max(view.w/box.width, view.h/box.height);
+  const pad=10*k, gap=15*k;
+  const minX=view.x+pad, maxX=view.x+view.w-pad;
+  const minY=view.y+pad, maxY=view.y+view.h-pad;
+
+  for(const a of set){
+    const [x,y]=projected([a.lon,a.lat]);
+    // A note is only useful while the tract it points at is on screen. Zoom past
+    // its subject and the note goes too, rather than leaving a leader line
+    // running off the frame to a label nobody can see.
+    if(x<view.x||x>view.x+view.w||y<view.y||y>view.y+view.h)continue;
+
+    let tx=x+a.dx*(view.w/baseView.w), ty=y+a.dy*(view.h/baseView.h);
+    const growRight=tx<view.x+view.w/2;
+    const anchor=growRight?'start':'end';
+    const t1=svgEl('text',{x:tx,y:ty,class:'note-t','text-anchor':anchor,'font-size':13*k});
+    t1.textContent=a.title;
+    const t2=svgEl('text',{x:tx,y:ty+gap,class:'note-v','text-anchor':anchor,'font-size':11.5*k});
+    t2.textContent=a.value;
+    notesLayer.append(t1,t2);
+
+    // Measure what was actually drawn, then slide the label back inside the
+    // frame. Guessing from the offset alone cannot work: the value line is
+    // longer than the title and the two have different type sizes.
+    const r1=t1.getBBox(), r2=t2.getBBox();
+    const bx=Math.min(r1.x,r2.x), bX=Math.max(r1.x+r1.width,r2.x+r2.width);
+    const by=Math.min(r1.y,r2.y), bY=Math.max(r1.y+r1.height,r2.y+r2.height);
+    let sx=0, sy=0;
+    if(bx<minX)sx=minX-bx; else if(bX>maxX)sx=maxX-bX;
+    if(by<minY)sy=minY-by; else if(bY>maxY)sy=maxY-bY;
+    if(sx||sy){
+      tx+=sx; ty+=sy;
+      t1.setAttribute('x',tx); t1.setAttribute('y',ty);
+      t2.setAttribute('x',tx); t2.setAttribute('y',ty+gap);
+    }
+
+    // Leader line drawn last, to wherever the label actually ended up.
+    const elbow=tx+(growRight?-1:1)*view.w*0.032;
+    const d='M'+x.toFixed(1)+','+y.toFixed(1)+'L'+elbow.toFixed(1)+','+ty.toFixed(1)+
+            'L'+tx.toFixed(1)+','+ty.toFixed(1);
+    notesLayer.prepend(svgEl('circle',{cx:x.toFixed(1),cy:y.toFixed(1),r:3*k,class:'note-dot'}));
+    notesLayer.prepend(svgEl('path',{d,class:'note-line'}));
+    notesLayer.prepend(svgEl('path',{d,class:'note-halo'}));
+  }
+}
+byId('toggle-notes').addEventListener('click',()=>{
+  notesOn=!notesOn;
+  byId('toggle-notes').setAttribute('aria-pressed',String(notesOn));
+  renderNotes();
+});
+
+/* ---------- further layers ----------
+   Four layers carry the argument; the other four are there to be checked rather
+   than browsed, so they start folded. Anything that selects a folded layer (the
+   walkthrough, a shared link) unfolds the group first, so the pressed button is
+   never hidden from the person who triggered it. */
+const moreBtn=byId('more-layers'), extra=byId('extra-layers');
+const extraKeys=[...extra.querySelectorAll('[data-metric]')].map(b=>b.dataset.metric);
+function showExtra(open){
+  extra.hidden=!open;
+  moreBtn.setAttribute('aria-expanded',String(open));
+  moreBtn.textContent=open?'Fewer layers':'More layers';
+}
+moreBtn.addEventListener('click',()=>showExtra(extra.hidden));
+
+/* ---------- side panel ---------- */
+const search=byId('tract-search'), tractSelect=byId('tract-select'), clearBtn=byId('clear-tract');
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+  .replaceAll('"','&quot;').replaceAll("'",'&#39;');
+const tractLabel=t=>[t.local_area,t.main_street,t.CTUID].filter(Boolean).join(' · ');
+function renderTractOptions(){
+  const q=search.value.toLowerCase().trim();
+  const matches=tractOrder.filter(t=>tractLabel(t).toLowerCase().includes(q));
+  const options=matches.slice();
+  if(selectedId&&!options.some(t=>t.CTUID===selectedId))options.unshift(tractsById.get(selectedId));
+  tractSelect.replaceChildren(new Option('Choose a tract',''),
+    ...options.map(t=>new Option(tractLabel(t),t.CTUID)));
+  tractSelect.value=selectedId;
+  byId('match-count').textContent=n0(matches.length)+(matches.length===1?' tract':' tracts');
+}
+const row=(k,v,cls)=>'<div><dt>'+k+'</dt><dd'+(cls?' class="'+cls+'"':'')+'>'+v+'</dd></div>';
+function renderDetail(){
+  const el=byId('tract-detail'), t=tractsById.get(selectedId);
+  if(!t){
+    el.innerHTML='<p class="note">Select a tract on the map, or search for one below, to see its '+
+      'figures. Use <strong>Compare areas</strong> to read two whole neighbourhoods side by side.'+
+      '<br><br>Citywide the median tract holds 59 licence records per square kilometre. Downtown '+
+      'holds 506. '+
+      'Shaughnessy holds 7.</p>';
+    return;
+  }
+  const open=Boolean(el.querySelector('details[open]'));
+  const vac=t.surveyed
+    ? row('Inventoried units',n0(t.units))+
+      row('Of those, empty',n0(t.vacant)+' ('+pct(rate(t.vacant,t.units))+')',
+          rate(t.vacant,t.units)>=20?'alert':'')+
+      row('95% interval on that rate',interval(...wilson(t.vacant,t.units)))
+    : row('Inventoried units',t.units>0?n0(t.units)+' (too few to rate)':'none on this street');
+  const model=metric==='ratio'
+    ? '<dl>'+row('Observed',n0(t.biz_density)+' records / km\u00b2')+
+      row('Model fits',n0(t.fitted)+' records / km\u00b2')+
+      row(t.ratio>=1?'More than predicted':'Fewer than predicted',
+          METRICS.ratio.format(t.ratio),t.ratio>=2||t.ratio<=0.5?'alert':'')+'</dl>':'';
+  let profile='';
+  for(const [key,L] of Object.entries(METRICS)){
+    if(key===metric||key==='vac_rate')continue;
+    profile+=row(L.label,L.format(t[key]));
+  }
+  profile+=row('Population',n0(t.population))+
+    row('Food and drink',n0(t.food))+row('Retail',n0(t.retail))+
+    row('Personal care',n0(t.personal))+row('Bank branches',n0(t.financial));
+  const names=t.sample_names
+    ? '<p class="note">Some of what is here · '+esc(t.sample_names)+'</p>':'';
+  const caution=t.surveyed&&t.units<40
+    ? '<p class="note">Small survey count. Read the interval, or group up to the neighbourhood.</p>':'';
+  el.innerHTML='<p class="kicker">Tract '+esc(t.CTUID)+'</p><h3>'+esc(t.local_area)+'</h3>'+
+    '<p class="note">'+esc(t.main_street||'City of Vancouver')+' · '+t.LANDAREA.toFixed(2)+' km²</p>'+
+    '<p class="metric-number">'+mapValue(t)+'</p>'+
+    '<p class="note">'+METRICS[metric].label+' · '+METRICS[metric].unit+'</p>'+
+    model+'<dl>'+vac+'</dl>'+caution+
+    '<p class="note">Two datasets. Licences cover all 127 tracts; the inventory covers commercial '+
+    'streets only, so the counts differ by design.</p>'+
+    '<details'+(open?' open':'')+'><summary>Full tract profile</summary><dl>'+profile+'</dl>'+names+'</details>';
+}
+function selectTract(id,push){
+  selectedId=id;
+  tractSelect.value=id;
+  if(id&&comparisonActive)setComparison(false);
+  clearBtn.hidden=!id;
+  renderOutlines(); renderDetail();
+  if(push!==false)writeHash();
+}
+search.addEventListener('input',renderTractOptions);
+search.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||tractSelect.options.length!==2)return;
+  selectTract(tractSelect.options[1].value);
+  tractSelect.focus();
+});
+tractSelect.addEventListener('change',e=>selectTract(e.target.value));
+clearBtn.addEventListener('click',()=>{
+  selectTract(''); renderTractOptions();
+  byId('tract-picker').querySelector('summary').focus();
+});
+
+/* ---------- neighbourhood comparison ---------- */
+function areaFigures(area){
+  const x=totals.get(area.local_area);
+  const observed=x.units>=20?rate(x.vacant,x.units):null;
+  return {count:n0(x.vacant)+' / '+n0(x.units),
+    rate:observed===null?(x.units?'Too few to rate':'None surveyed'):pct(observed),
+    interval:observed===null?'—':interval(...wilson(x.vacant,x.units))};
+}
+const compareBtn=byId('compare-start');
+function setComparison(open){
+  comparisonActive=open;
+  byId('compare-view').hidden=!open;
+  byId('tract-view').hidden=open;
+  byId('browse-heading').textContent=open?'Compare neighbourhoods':'Explore a tract';
+  compareBtn.textContent=open?'Done':'Compare areas';
+  compareBtn.setAttribute('aria-expanded',String(open));
+  renderOutlines();
+}
+function renderComparison(){
+  for(const [i,side] of ['a','b'].entries()){
+    const area=areasByName.get(comparison[i]);
+    const f=areaFigures(area), x=totals.get(area.local_area);
+    byId('area-card-'+side).innerHTML=
+      '<div class="cmp-figure"><strong>'+f.rate+'</strong><span class="note">'+
+      n0(x.vacant)+' of '+n0(x.units)+' empty</span></div>'+
+      (x.units>=20?'<p class="note">95% interval · '+f.interval+'</p>':'');
+  }
+  byId('compare-note').textContent='Citywide, '+pct(rate(counts.vacant,counts.units))+
+    ' of inventoried units were recorded vacant.';
+  renderOutlines();
+}
+function updateAreaOptions(){
+  for(const [i,side] of ['a','b'].entries()){
+    const sel=byId('area-'+side);
+    for(const o of sel.options)o.disabled=o.value===comparison[1-i];
+    sel.value=comparison[i];
+  }
+}
+for(const [i,side] of ['a','b'].entries()){
+  const sel=byId('area-'+side);
+  sel.append(...areas.map(a=>new Option(a.local_area,a.local_area)));
+  sel.addEventListener('change',e=>{comparison[i]=e.target.value;updateAreaOptions();renderComparison();});
+}
+compareBtn.addEventListener('click',()=>{
+  if(comparisonActive){setComparison(false);return;}
+  selectTract(''); setMetric('vac_rate'); setZoom(1); setComparison(true);
+});
+
+/* ---------- small multiples ----------
+   Each thumbnail is the same geometry at a smaller viewBox, so there is no
+   second projection to keep in sync and no extra data to ship. */
+/* ---------- URL state ----------
+   So a link can open on a specific layer and tract. Written on every change,
+   read on load and on back/forward. */
+let hashLock=false;
+// Sandboxed and srcdoc iframes (a preview pane, an embed) have an opaque origin,
+// where replaceState throws SecurityError. The page must not break there, so
+// URL state degrades to "off" rather than erroring on every click.
+let canWriteHash=true;
+function writeHash(){
+  if(hashLock||!canWriteHash)return;
+  const parts=[];
+  if(metric!=='score_v2')parts.push('layer='+metric);
+  if(selectedId)parts.push('tract='+selectedId);
+  const next=parts.length?'#'+parts.join('&'):location.pathname+location.search;
+  try{ history.replaceState(null,'',next); }
+  catch(e){ canWriteHash=false; }
+}
+function readHash(){
+  let hash='';
+  try{ hash=location.hash; }catch(e){ return; }
+  const q=new URLSearchParams(hash.replace(/^#/,''));
+  const layer=q.get('layer'), tract=q.get('tract');
+  hashLock=true;
+  if(layer&&METRICS[layer])setMetric(layer,false);
+  if(tract&&tractsById.has(tract))selectTract(tract,false);
+  else if(!tract)selectTract('',false);
+  hashLock=false;
+  renderTractOptions();
+}
+addEventListener('hashchange',readHash);
+
+
+/* ---------- reading length, contents rail, and a map that follows the text ----------
+   Three reading depths set which evidence sections are open. The rail is built
+   from the headings themselves so it cannot drift from the document. And as a
+   section scrolls into view the pinned map switches to the layer that section is
+   about, which is the whole point of pinning it. */
+const FOLDS=[...document.querySelectorAll('.fold')];
+const LEVELS={brief:[],standard:['standard'],full:['standard','full']};
+const READ_NOTE={brief:'What I found and what to do with it.',
+                 standard:'The analysis behind each finding.',
+                 full:'Every table, robustness check and limitation.'};
+// A real estimate from the words actually on screen, rather than a promised number.
+function readingTime(){
+  const words=['#analysis','#methods'].reduce((n,sel)=>{
+    const el=document.querySelector(sel);
+    return n+(el?el.innerText.trim().split(/\s+/).length:0);},0);
+  return Math.max(1,Math.round(words/230));
+}
+function setReading(level,focus){
+  FOLDS.forEach(f=>{ f.open=LEVELS[level].includes(f.dataset.level); });
+  document.querySelectorAll('.readbar [data-read]').forEach(b=>
+    b.setAttribute('aria-pressed',String(b.dataset.read===level)));
+  byId('readNote').textContent=READ_NOTE[level]+' About '+readingTime()+' minutes.';
+  try{ localStorage.setItem('readingLevel',level); }catch(e){}
+  if(focus)buildToc();
+}
+document.querySelectorAll('.readbar [data-read]').forEach(b=>
+  b.addEventListener('click',()=>setReading(b.dataset.read,true)));
+
+const tocList=document.querySelector('#toc ol');
+let tocLinks=[];
+function buildToc(){
+  const heads=[...document.querySelectorAll('#analysis h3, #analysis .fold > summary .f-h, #methods h3')];
+  tocList.replaceChildren();
+  tocLinks=heads.map((h,i)=>{
+    const id=h.id||('sec-'+i);
+    const target=h.closest('.fold')||h;
+    if(!target.id)target.id=id;
+    const li=document.createElement('li');
+    const a=document.createElement('a');
+    a.href='#'+target.id;
+    a.textContent=h.textContent;
+    a.addEventListener('click',e=>{
+      e.preventDefault();
+      const f=h.closest('.fold'); if(f&&!f.open)f.open=true;
+      target.scrollIntoView({block:'start',
+        behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+      history.replaceState&&null;
+    });
+    li.append(a); tocList.append(li);
+    return {a,target};
+  });
+}
+buildToc();
+
+// scroll-spy for the rail, and the layer swap for the pinned map
+let spy=null;
+function startSpy(){
+  if(spy)spy.disconnect();
+  spy=new IntersectionObserver(entries=>{
+    for(const e of entries){
+      if(!e.isIntersecting)continue;
+      const el=e.target;
+      tocLinks.forEach(l=>l.a.setAttribute('aria-current',String(l.target===el)));
+      const layer=el.dataset.layer||el.querySelector?.('[data-layer]')?.dataset.layer;
+      if(layer&&METRICS[layer]&&layer!==metric&&followMap)setMetric(layer);
+    }
+  },{rootMargin:'-15% 0px -70% 0px',threshold:0});
+  document.querySelectorAll('#analysis h3, #analysis .fold, #methods h3').forEach(el=>spy.observe(el));
+}
+let followMap=matchMedia('(min-width:1101px)').matches;
+startSpy();
+
+try{ const saved=localStorage.getItem('readingLevel');
+     setReading(saved&&LEVELS[saved]?saved:'standard',true); }
+catch(e){ setReading('standard',true); }
+
+
+
+/* ---------- the guess ----------
+   The piece's own story is that the author weighted income highest and was wrong,
+   so inviting the reader to be wrong first is honest rather than decorative. It
+   also means the finding lands before the tables arrive to justify it. */
+(function guess(){
+  const wrap=byId('guess'); if(!wrap)return;
+  const ans=byId('guessAnswer');
+  const COPY={
+    zoning:'Correct, and you are in a minority. Commercial zoning alone explains 59 percent of '+
+      'where storefronts are. I weighted household income highest when I built this and it turned '+
+      'out to be the weakest of the four.',
+    density:'Reasonable, and it is the second strongest, explaining 51 percent on its own. But '+
+      'commercial zoning beats it at 59 percent, and zoning keeps its effect once density is in '+
+      'the model.',
+    transit:'This is the one that fooled me too. Transit looks strong until commercial zoning is '+
+      'measured properly, because bus routes and retail zoning follow the same arterials. With '+
+      'zoning in the model, transit lands at p 0.38, meaning no detectable effect.',
+    income:'That was my answer as well, and I weighted it at 45 percent. Against 8,169 real '+
+      'storefronts it was the weakest of the four, at p 0.10. It does predict something, but a '+
+      'different question entirely: whether shops stay open.'
+  };
+  wrap.querySelectorAll('[data-guess]').forEach(b=>b.addEventListener('click',()=>{
+    wrap.querySelectorAll('[data-guess]').forEach(o=>{
+      o.setAttribute('aria-pressed',String(o===b));
+      o.classList.toggle('right',o.dataset.guess==='zoning');
+    });
+    ans.textContent=COPY[b.dataset.guess];
+    ans.hidden=false;
+    if(METRICS.comm_share)setMetric('comm_share');
+  }));
+})();
+
+/* ---------- glossary tooltips ----------
+   The audience knows zoning and census geography but not Wilson intervals, so
+   the terms explain themselves in place. Hover, focus or tap all work, and every
+   definition is also listed in full under Methods. */
+(function glossary(){
+  const pop=byId('gl-pop');
+  let open=null;
+  function show(btn){
+    pop.textContent=btn.dataset.def;
+    pop.hidden=false;
+    const r=btn.getBoundingClientRect();
+    const w=pop.offsetWidth, h=pop.offsetHeight;
+    let x=r.left+window.scrollX+r.width/2-w/2;
+    x=Math.max(8,Math.min(x,document.documentElement.clientWidth-w-8));
+    let y=r.top+window.scrollY-h-8;
+    if(y<window.scrollY+4)y=r.bottom+window.scrollY+8;
+    pop.style.left=x+'px'; pop.style.top=y+'px';
+    open=btn;
+  }
+  function hide(){ pop.hidden=true; open=null; }
+  document.querySelectorAll('.gl').forEach(btn=>{
+    btn.addEventListener('mouseenter',()=>show(btn));
+    btn.addEventListener('mouseleave',hide);
+    btn.addEventListener('focus',()=>show(btn));
+    btn.addEventListener('blur',hide);
+    btn.addEventListener('click',e=>{e.preventDefault(); open===btn?hide():show(btn);});
+  });
+  addEventListener('keydown',e=>{if(e.key==='Escape')hide();});
+  // Scrolling dismisses a hovered tip, but a keyboard user has focus on the term
+  // and would lose the definition the moment the browser scrolled it into view.
+  addEventListener('scroll',()=>{
+    if(!open)return;
+    if(document.activeElement===open)show(open); else hide();
+  },{passive:true});
+})();
+
+/* ---------- walkthrough ---------- */
+const TOUR=[
+ {m:'comm_share',k:'Zoning',t:'Start with commercial zoning',
+  b:'The share of each tract in the selected commercial district schedules. On its own this one '+
+    'variable accounts for 59 percent of the variation in licence density, the strongest of the '+
+    'four factors taken one at a time. It is also free to download from the City.'},
+ {m:'biz_density',k:'Licence density',t:'See where licence records cluster',
+  b:'Qualifying 2021 licence records per square kilometre of tract area, 7,956 of them, covering '+
+    'all 127 tracts. Compare this with the zoning map: the two rank-correlate at 0.92.'},
+ {m:'score_v2',k:'Index',t:'Zoning and population density together',
+  b:'The two measures combined on a 0 to 100 scale with equal weights and fixed reference '+
+    'values. Darker tracts are where retail is both permitted and close to residents: Downtown, '+
+    'the West End, and the Broadway and Kingsway corridors. It is a descriptive index, not a '+
+    'model output.'},
+ {m:'ratio',k:'Model fit',t:'Compare observed and fitted densities',
+  b:'Observed licence density divided by the four-factor model\u2019s fitted value, each plus one so '+
+    'the ratio can take a zero. Warm means a tract carries more than the model accounts for; '+
+    'cool means less. Only 25 of 127 tracts land within 20 percent of their fitted value. Select '+
+    'the Commercial Drive tract to compare the two directly.'},
+ {m:'vac_rate',k:'Vacancy',t:'Read vacancy with the unit count',
+  b:'Darker means a higher share of inventoried units recorded vacant in March 2021. The pattern '+
+    'from the earlier maps mostly disappears: the same four factors reach 71 percent of licence '+
+    'density and 13 percent of vacancy. Hatched tracts had no units inventoried; pale tan ones '+
+    'had fewer than 20, too few for a reliable rate.'},
+ {m:'median_hh_income',k:'Income',t:'Income tracks vacancy, not presence',
+  b:'My highest-weighted input when I started, at 45 percent, and it came last for licence '+
+    'density at p 0.10. Against vacancy it is the strongest term in the model, below p 0.0001. '+
+    'The poorest quartile of surveyed tracts ran 15.8 percent vacant against 10.9 in the richest.'},
+ {m:'score_v2',k:'What it means',t:'Location answers one question well and the other poorly',
+  b:'Zoning and density tell you where a shop can reach residents. Income tells you something '+
+    'about whether it stays. The analysis below has the regressions, the spatial models and the '+
+    'confidence intervals behind each of these claims.'}
+];
+let tourAt=0;
+byId('tourDots').innerHTML=TOUR.map((s,i)=>
+  '<button type="button" data-step="'+i+'">'+s.k+'</button>').join('');
+byId('tourDots').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-step]'); if(b)showTour(+b.dataset.step);
+});
+function showTour(i,push){
+  tourAt=i;
+  const s=TOUR[i];
+  setMetric(s.m,push!==false);
+  byId('tourStep').textContent='Step '+(i+1)+' of '+TOUR.length;
+  byId('tourTitle').textContent=s.t;
+  byId('tourBody').textContent=s.b;
+  byId('tourBack').disabled=i===0;
+  byId('tourNext').textContent=i===TOUR.length-1?'Start over':'Next';
+  [...document.querySelectorAll('#tourDots button')].forEach((d,k)=>
+    d.setAttribute('aria-current',String(k===i)));
+}
+byId('tourBack').addEventListener('click',()=>showTour(Math.max(0,tourAt-1)));
+byId('tourNext').addEventListener('click',()=>showTour(tourAt===TOUR.length-1?0:tourAt+1));
+
+/* ---------- figures computed from the data ---------- */
+byId('headline').innerHTML='<strong>'+pct(rate(counts.vacant,counts.units))+' recorded vacant'+
+  '</strong> · the City recorded '+n0(counts.vacant)+' of '+n0(counts.units)+' inventoried '+
+  'ground-floor units as vacant along surveyed commercial streets in March\u00a02021 · '+
+  n0(tracts.length)+' census tracts';
+byId('validation-counts').textContent=n0(tracts.length)+' census tracts · '+n0(counts.units)+
+  ' inventoried units · '+n0(counts.vacant)+' recorded vacant ('+pct(100*counts.vacant/counts.units)+
+  ') · '+n0(counts.displayed)+' tracts with a displayed vacancy rate · '+n0(counts.small)+
+  ' below the 20-unit threshold · '+n0(counts.none)+' with no units inventoried.';
+byId('sensitivity-table').innerHTML=[1,20,40].map(min=>{
+  const inc=tracts.filter(t=>t.units>=min);
+  const p=inc.reduce((s,t)=>({vacant:s.vacant+t.vacant,units:s.units+t.units}),{vacant:0,units:0});
+  return '<tr><th scope="row">'+min+'</th><td>'+n0(inc.length)+'</td><td>'+
+    n0(p.vacant)+' / '+n0(p.units)+'</td><td>'+pct(rate(p.units,counts.units))+'</td><td>'+
+    pct(rate(p.vacant,p.units))+'</td></tr>';
+}).join('');
+document.querySelector('#areaTable tbody').innerHTML=[...AREAS].map(a=>{
+  const f=areaFigures(a);
+  return '<tr><th scope="row">'+esc(a.local_area)+'</th><td>'+n0(a.population)+'</td><td>'+
+    n0(a.density)+'</td><td>'+money(a.income)+'</td><td>'+dec1.format(a.comm)+'%</td><td>'+
+    n0(a.shops_km2)+'</td><td>'+(a.vac===null?'·':pct(a.vac))+'</td><td>'+
+    (a.vac_lo===null?'·':int0.format(a.vac_lo)+'–'+int0.format(a.vac_hi))+'</td><td>'+
+    int0.format(a.score)+'</td></tr>';
+}).join('');
+
+/* ---------- downloads, built from what the map draws ---------- */
+function download(name,text,type){
+  const url=URL.createObjectURL(new Blob([text],{type}));
+  const a=document.createElement('a');
+  a.href=url; a.download=name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+const COLUMNS=['CTUID','local_area','main_street','population','LANDAREA','density','median_hh_income',
+  'transit_density','comm_share','biz','biz_density','food','retail','personal','financial','units',
+  'vacant','vac_rate','vac_lo','vac_hi','surveyed','score_v2'];
+const csvField=v=>v==null?'':(/[",\n\r]/.test(String(v))?'"'+String(v).replaceAll('"','""')+'"':String(v));
+byId('download-csv').addEventListener('click',()=>download('vancouver-storefronts-tracts.csv',
+  [COLUMNS.join(','),...tracts.map(t=>COLUMNS.map(c=>csvField(t[c])).join(','))].join('\n'),
+  'text/csv;charset=utf-8'));
+byId('download-geojson').addEventListener('click',()=>download('vancouver-storefronts-tracts.geojson',
+  JSON.stringify(DATA),'application/geo+json'));
+
+/* ---------- scatter, linked to the map ----------
+   Hovering a tract lights its dot and hovering a dot lights the tract, so "the
+   model is wrong here" becomes something you can see rather than read. */
+const scatterDots=new Map();
+(function scatter(){
+  const W=560,H=310,M={t:12,r:14,b:42,l:58};
+  const X=v=>M.l+(v/100)*(W-M.l-M.r);
+  const lo=0,hi=Math.log10(1200);
+  const Y=v=>H-M.b-((Math.log10(v)-lo)/(hi-lo))*(H-M.t-M.b);
+  const svgN='http://www.w3.org/2000/svg';
+  const g=document.createElementNS(svgN,'svg');
+  g.setAttribute('viewBox','0 0 '+W+' '+H);
+  g.setAttribute('width','100%');
+  g.setAttribute('role','img');
+  g.setAttribute('aria-label','Zoning and density index against observed licence density for 127 '+
+    'census tracts. Hovering a tract on the map highlights its point here.');
+  const add=(n,at,txt)=>{const e=document.createElementNS(svgN,n);
+    Object.entries(at).forEach(([k,v])=>e.setAttribute(k,v));
+    if(txt!=null)e.textContent=txt; g.append(e); return e;};
+  [1,10,100,1000].forEach(v=>{
+    add('line',{x1:M.l,y1:Y(v),x2:W-M.r,y2:Y(v),stroke:'#e7e2d8'});
+    add('text',{x:M.l-9,y:Y(v)+4,'text-anchor':'end','font-size':11,fill:'#6c6860',
+      'font-family':'Source Sans 3,sans-serif'},n0(v));});
+  [0,25,50,75,100].forEach(v=>add('text',{x:X(v),y:H-M.b+18,'text-anchor':'middle','font-size':11,
+    fill:'#6c6860','font-family':'Source Sans 3,sans-serif'},String(v)));
+  add('line',{x1:M.l,y1:H-M.b,x2:W-M.r,y2:H-M.b,stroke:'#cfc9bc'});
+  for(const t of tracts){
+    const c=add('circle',{cx:X(t.score_v2).toFixed(1),cy:Y(Math.max(t.biz_density,1)).toFixed(1),
+      r:3.5,fill:'#a76d4c','fill-opacity':0.62,class:'dot','data-ctuid':t.CTUID});
+    scatterDots.set(t.CTUID,c);
+    c.addEventListener('mouseenter',()=>link(t.CTUID));
+    c.addEventListener('mouseleave',()=>link(''));
+    c.addEventListener('click',()=>selectTract(t.CTUID));
+  }
+  add('text',{x:M.l+(W-M.l-M.r)/2,y:H-7,'text-anchor':'middle','font-size':12,fill:'#4a473f',
+    'font-family':'Source Sans 3,sans-serif'},'Predicted potential (0 to 100)');
+  add('text',{transform:'translate(16,'+(M.t+(H-M.t-M.b)/2)+') rotate(-90)','text-anchor':'middle',
+    'font-size':12,fill:'#4a473f','font-family':'Source Sans 3,sans-serif'},
+    'Storefronts per km\u00b2 (log)');
+  byId('scatter').replaceChildren(g);
+})();
+
+let linked='';
+function link(ctuid){
+  if(linked===ctuid)return;
+  if(linked){
+    scatterDots.get(linked)?.classList.remove('on');
+    shapes.get(linked)?.path.classList.remove('linked');
+  }
+  linked=ctuid;
+  byId('scatter-read').textContent='';
+  if(!ctuid)return;
+  scatterDots.get(ctuid)?.classList.add('on');
+  shapes.get(ctuid)?.path.classList.add('linked');
+  const t=tractsById.get(ctuid);
+  if(t)byId('scatter-read').textContent=t.local_area+
+    (t.main_street?' \u00b7 '+t.main_street:'')+' \u00b7 '+n0(t.biz_density)+
+    ' records/km\u00b2 against a zoning-and-density index of '+int0.format(t.score_v2);
+}
+for(const [ctuid,{path}] of shapes){
+  path.addEventListener('mouseenter',()=>link(ctuid));
+  path.addEventListener('mouseleave',()=>link(''));
+}
+
+renderTractOptions();
+updateAreaOptions();
+renderComparison();
+setComparison(false);
+showTour(0,false);   // the opening layer, without writing a URL for it
+readHash();          // a shared link wins over the default
+renderDetail();
+</script>
+</body>
+</html>

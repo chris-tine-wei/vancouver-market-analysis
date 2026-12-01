@@ -1,0 +1,23 @@
+# Source data is fetched by hand (see build.py --check) and is far too large
+# for a repository: the Census Profile archive alone is 238 MB.
+# Leading slashes matter: a bare "raw/" would also match fixtures/raw/, which
+# holds the miniature source files the fixture suite needs and must be committed.
+/raw/
+/out/
+/fixtures/out/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node, for the rendering check only
+node_modules/
+package-lock.json
+
+# macOS
+.DS_Store
+
+# Superseded working files, if you stage any here
+_to_delete/

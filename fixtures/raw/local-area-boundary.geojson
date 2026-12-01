@@ -1,0 +1,1 @@
+{"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"name": "Test Area"}, "geometry": {"type": "Polygon", "coordinates": [[[-123.13, 49.25], [-123.05, 49.25], [-123.05, 49.29], [-123.13, 49.29], [-123.13, 49.25]]]}}]}

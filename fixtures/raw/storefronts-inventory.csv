@@ -1,0 +1,10 @@
+store_id,business_name,year_recorded,general_business_category,street,local_area,geo_point_2d
+1,Pho A,2021,Food & Beverage,MAIN ST,Test Area,"49.265, -123.115"
+2,Vacant,2021,Vacant,MAIN ST,Test Area,"49.265, -123.115"
+3,Bakery B,2021,Food & Beverage,MAIN ST,Test Area,"49.265, -123.115"
+4,Salon C,2021,Service Commercial,MAIN ST,Test Area,"49.265, -123.095"
+5,Vacant,2021,Vacant UC,OAK ST,Test Area,"49.265, -123.095"
+6,Grocer D,2021,Convenience Goods,OAK ST,Test Area,"49.265, -123.095"
+7,Bar E,2021,Food & Beverage,OAK ST,Test Area,"49.265, -123.075"
+8,Clinic F,2021,Service Commercial,OAK ST,Test Area,"49.265, -123.075"
+9,Shop G,2021,Comparison Goods,OAK ST,Test Area,"49.265, -123.075"
