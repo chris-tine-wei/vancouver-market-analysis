@@ -367,6 +367,25 @@ function check(name, fn) {
     await q.close();
   }
 
+  console.log('\nsharing and attribution');
+  const share = await page.evaluate(() => {
+    const m = n => document.querySelector(`meta[property="og:${n}"]`)?.content || '';
+    const links = [...document.querySelectorAll('.foot-links a')].map(a => a.href);
+    return { title: m('title'), image: m('image'), url: m('url'), desc: m('description'),
+             twitter: document.querySelector('meta[name="twitter:card"]')?.content || '',
+             canonical: document.querySelector('link[rel=canonical]')?.href || '', links };
+  });
+  check('the link previews as a card', () => {
+    assert.ok(share.title && share.desc && share.url, 'og:title/description/url missing');
+    assert.match(share.image, /og-card\.png$/);
+    assert.equal(share.twitter, 'summary_large_image');
+  });
+  check('a reader who likes it can reach the author', () => {
+    assert.ok(share.links.some(h => h.includes('linkedin.com/in/')), 'no LinkedIn link');
+    assert.ok(share.links.some(h => h.includes('github.com/')), 'no GitHub link');
+  });
+  check('the canonical URL is set', () => assert.match(share.canonical, /^https:\/\//));
+
   console.log('\nconsole');
   check('no javascript errors', () => assert.deepEqual(errors, []));
 
