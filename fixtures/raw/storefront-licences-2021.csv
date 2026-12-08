@@ -1,0 +1,10 @@
+licencersn,businessname,businesstradename,businesstype,businesssubtype,house,street,geo_point_2d
+1,Pho A Ltd,Pho A,Restaurant Class 1 *Historic*,,100,MAIN ST,"49.265, -123.115"
+2,Bakery B Ltd,Bakery B,Ltd Service Food Establishment *Historic*,,102,MAIN ST,"49.265, -123.115"
+3,Clinic H Ltd,Clinic H,Health Services *Historic*,Counselling,104,MAIN ST,"49.265, -123.115"
+4,Fuel D Ltd,Fuel D,Gasoline Station *Historic*,,200,OAK ST,"49.265, -123.095"
+5,Fuel D Ltd,Fuel D,Retail Dealer - Food *Historic*,,200,OAK ST,"49.265, -123.095"
+6,Salon C Ltd,Salon C,Beauty Services *Historic*,,202,OAK ST,"49.265, -123.095"
+7,Bank J,Bank J,Financial Institution *Historic*,,300,OAK ST,"49.265, -123.075"
+8,Gym K,Gym K,Fitness Centre,,302,OAK ST,"49.265, -123.075"
+9,Far Away Ltd,Far Away,Retail Dealer *Historic*,,1,NOWHERE RD,"49.900, -122.500"

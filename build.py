@@ -8,6 +8,7 @@ in SOURCES below.
     pip install -r requirements.txt
     python3 build.py --check     # tell me which source files are missing
     python3 build.py             # run everything
+    python3 build.py --raw fixtures/raw --out fixtures/out   # the fixture suite
 
 Nothing here reaches the network. Statistics Canada and the City of Vancouver
 both require a browser to get their bulk files, so the sources are downloaded
@@ -19,7 +20,8 @@ STAGES
   1. tracts      census tract geometry for the Vancouver CMA, clipped to the city
   2. census      population, income, dwellings from the 2021 Census Profile
   3. transit     weekly scheduled departures per tract from TransLink GTFS
-  4. storefronts the City's door to door ground floor survey, with vacancy
+  4. storefronts the City's door to door ground floor survey, with vacancy,
+                 and the 2021 storefront business licences (where shops are)
   5. zoning      share of each tract zoned commercial
   6. model       presence and vacancy models, spatial diagnostics, MAUP tests
   7. web         tracts.geojson and local-areas.csv for the map
@@ -68,6 +70,15 @@ SOURCES = {
     "storefronts-inventory.csv": (
         "City of Vancouver storefront inventory, all years. "
         "https://opendata.vancouver.ca/explore/dataset/storefronts-inventory/export/"),
+    "storefront-licences-2021.csv": (
+        "City of Vancouver business licences issued in 2021 for the storefront "
+        "types in STOREFRONT_TYPES. Export from "
+        "https://opendata.vancouver.ca/explore/dataset/business-licences-2013-to-2024/ "
+        "with folderyear=21, status=Issued, city=Vancouver, geo_point_2d not "
+        "null, businesstype in STOREFRONT_TYPES; columns licencersn, "
+        "businessname, businesstradename, businesstype, businesssubtype, house, "
+        "street, geo_point_2d. The published run used the copy committed at "
+        "data/storefront_licences_2021.csv."),
     "zoning-districts-and-labels.geojson": (
         "City of Vancouver zoning districts. "
         "https://opendata.vancouver.ca/explore/dataset/zoning-districts-and-labels/export/"),
@@ -91,6 +102,38 @@ CONSUMER = {"Food & Beverage", "Comparison Goods", "Convenience Goods",
             "Service Commercial", "Entertainment and Leisure",
             "Automotive Goods & Services"}
 VACANT = {"Vacant", "Vacant UC"}
+
+# Licence types a person physically walks into, by category. "Where shops are"
+# counts every category except health: a physiotherapy clinic is not a shop in
+# the sense the piece means. Health is kept as its own column. This mapping is
+# the one the published figures were built with (it reproduces 7,956 licences
+# and every tract's count exactly).
+STOREFRONT_TYPES = {
+    "Restaurant Class 1 *Historic*": "food",
+    "Restaurant Class 2 *Historic*": "food",
+    "Ltd Service Food Establishment *Historic*": "food",
+    "Liquor Retail Store *Historic*": "food",
+    "Liquor Establishment Extended  *Historic*": "food",
+    "Liquor Establishment Standard *Historic*": "food",
+    "Retail Dealer *Historic*": "retail",
+    "Retail Dealer - Food *Historic*": "retail",
+    "Retail Dealer - Grocery *Historic*": "retail",
+    "Secondhand Dealer *Historic*": "retail",
+    "Jeweller *Historic*": "retail",
+    "Gasoline Station *Historic*": "retail",
+    "Auto Dealer *Historic*": "retail",
+    "Health and Beauty *Historic*": "personal",
+    "Beauty Services *Historic*": "personal",
+    "Cosmetologist *Historic*": "personal",
+    "Tattoo Parlour *Historic*": "personal",
+    "Fitness Centre": "personal",
+    "Health Services *Historic*": "health",
+    "Massage Therapist *Historic*": "health",
+    "Physical Therapist *Historic*": "health",
+    "Financial Institution *Historic*": "financial",
+    "Money Services *Historic*": "financial",
+}
+SHOP_CATEGORIES = ["food", "retail", "personal", "financial"]   # health excluded
 
 # Zoning districts whose primary purpose is commercial. CD (Comprehensive
 # Development) is excluded: it is site specific and often residential.
@@ -252,9 +295,12 @@ def storefronts(tracts: gpd.GeoDataFrame) -> pd.DataFrame:
     j["is_vacant"] = j.general_business_category.isin(VACANT)
     j["is_shop"] = j.general_business_category.isin(CONSUMER)
 
+    # shop_units is occupied consumer units in the SURVEY. It is not the "where
+    # shops are" measure: that is the licence count in licences() below, which
+    # covers the whole city rather than only the surveyed corridors.
     out = j.groupby("CTUID").agg(units=("store_id", "count"),
                                  vacant=("is_vacant", "sum"),
-                                 biz=("is_shop", "sum")).reset_index()
+                                 shop_units=("is_shop", "sum")).reset_index()
     # a street label and a few real names, taken from the survey itself
     j["street_nice"] = j.street.astype(str).str.title()
     top = (j.groupby(["CTUID", "street_nice"]).size().rename("n").reset_index()
@@ -265,6 +311,34 @@ def storefronts(tracts: gpd.GeoDataFrame) -> pd.DataFrame:
              .groupby("CTUID").business_name
              .apply(lambda s: " · ".join(s.head(6))).rename("sample_names").reset_index())
     return out.merge(names, on="CTUID", how="left")
+
+
+def licences(tracts: gpd.GeoDataFrame) -> pd.DataFrame:
+    """Storefront business licences per tract: biz (every category but health)
+    and a column per category. One licence is one row. A business holding two
+    licence types (a gas station that also sells food) counts twice, so the
+    page calls these licences, not businesses."""
+    df = pd.read_csv(RAW / "storefront-licences-2021.csv", encoding="utf-8-sig")
+    df["category"] = df.businesstype.map(STOREFRONT_TYPES)
+    unmapped = df[df.category.isna()]
+    if len(unmapped):
+        raise AssertionError(f"{len(unmapped)} licences have a type outside "
+                             f"STOREFRONT_TYPES, e.g. {unmapped.businesstype.iloc[0]!r}")
+    ll = df.geo_point_2d.astype(str).str.split(",", expand=True).astype(float)
+    pts = gpd.GeoDataFrame(df, geometry=gpd.points_from_xy(ll[1], ll[0]),
+                           crs=4326).to_crs(tracts.crs)
+    j = gpd.sjoin(pts, tracts[["CTUID", "geometry"]], how="inner", predicate="within")
+    if j.index.duplicated().any():
+        raise AssertionError("a licence matched two tracts")
+    inside = len(j) / len(pts)
+    print(f"  {len(j):,} of {len(pts):,} licences inside a tract ({100 * inside:.1f}%)")
+    if len(pts) >= 100 and inside < 0.99:
+        raise AssertionError("fewer than 99% of licences fell inside a tract")
+    by_cat = (j.pivot_table(index="CTUID", columns="category", values="licencersn",
+                            aggfunc="count", fill_value=0)
+               .reindex(columns=SHOP_CATEGORIES + ["health"], fill_value=0))
+    by_cat["biz"] = by_cat[SHOP_CATEGORIES].sum(axis=1)
+    return by_cat.reset_index()
 
 
 def commercial_zoning(tracts: gpd.GeoDataFrame) -> pd.DataFrame:
@@ -303,47 +377,42 @@ def score(t: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     # No clip here on purpose. commercial_zoning() already refuses to return an
     # impossible value, so a clip could only hide a bug rather than fix one.
     t["comm_share"] = t.comm_m2 / 1e6 / t.LANDAREA * 100
+    # models.py reads the corrected zoning under these names
+    t["comm_m2_new"], t["comm_share_new"] = t.comm_m2, t.comm_share
     t["vac_rate"] = np.where(t.units > 0, t.vacant / t.units * 100, np.nan)
     t["surveyed"] = (t.units >= MIN_SURVEYED_UNITS).astype(int)
     t["s_density"] = (t.density / DENSITY_REF * 100).clip(upper=100)
     t["s_transit"] = (t.transit_density / TRANSIT_REF * 100).clip(upper=100)
     t["s_income"] = (t.median_hh_income / INCOME_REF * 100).clip(upper=100)
     t["s_comm"] = (t.comm_share / COMM_REF * 100).clip(upper=100)
-    # Density and commercial zoning: the two terms the regression finds
-    # significant. Transit was in this score until the zoning measurement was
-    # corrected, after which it falls to p 0.38 and carries no information that
-    # zoning does not already carry.
+    # A descriptive screening index for the map, not the model (models.py).
     t["score_v2"] = (0.5 * t.s_density + 0.5 * t.s_comm).round(1)
     return t
 
 
 def report(t: gpd.GeoDataFrame) -> None:
-    import statsmodels.api as sm
+    """The two published models, from models.py, so the pipeline and the page
+    cannot fit different models."""
     from statsmodels.stats.proportion import proportion_confint
+    sys.path.insert(0, str(HERE))
+    from models import X_COLS, fit_presence, fit_vacancy, prepare, presence_fit_stats, surveyed, vacancy_table
 
-    cols = ["s_density", "s_transit", "s_income", "s_comm"]
-    if len(t) < len(cols) + 2:
+    if len(t) < len(X_COLS) + 3:
         print(f"  too few tracts ({len(t)}) to fit; skipping models")
         return
-    y = np.log1p(t.biz_density)
-    pres = sm.OLS(y, sm.add_constant(t[cols])).fit()
-    print(f"\n  presence model      R2 {pres.rsquared:.3f}"
-          f"   income p {pres.pvalues['s_income']:.2f}")
+    p = prepare(t)
+    pres = fit_presence(p, groups=p.local_area)
+    dev = presence_fit_stats(fit_presence(p), p)["deviance_explained"]
+    print(f"\n  presence (negative binomial)  deviance explained {dev:.3f}   "
+          + "  ".join(f"{c} p {pres.pvalues[c]:.4f}" for c in X_COLS))
 
-    m = t[t.units >= MIN_SURVEYED_UNITS]
-    if len(m) < len(cols) + 2:
-        print(f"  vacancy model       skipped, only {len(m)} tract(s) with "
-              f">={MIN_SURVEYED_UNITS} surveyed units")
+    m = surveyed(p)
+    if len(m) < len(X_COLS) + 3:
+        print(f"  vacancy model skipped, only {len(m)} tract(s) with enough surveyed units")
         return
-
-    # A vacancy rate is a proportion. 26% off 38 units is far noisier than the
-    # same rate off 400, so this is fitted as binomial rather than OLS on the rate.
-    glm = sm.GLM(np.c_[m.vacant, m.units - m.vacant], sm.add_constant(m[cols]),
-                 family=sm.families.Binomial()).fit()
-    print(f"  vacancy model       pseudo R2 {1 - glm.deviance / glm.null_deviance:.3f}"
-          f"   income p {glm.pvalues['s_income']:.4f}")
-    print("  -> income is the weakest term for presence and the strongest for vacancy.")
-
+    vac = vacancy_table(fit_vacancy(m))
+    print("  vacancy (beta-binomial)       "
+          + "  ".join(f"{c} p {vac.loc[c, 'p']:.4f}" for c in X_COLS))
     lo, hi = proportion_confint(m.vacant, m.units, method="wilson")
     print(f"  median 95% CI half-width on a tract vacancy rate: "
           f"+/-{np.median((hi - lo) / 2 * 100):.1f} points")
@@ -353,7 +422,12 @@ def report(t: gpd.GeoDataFrame) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="list source files and exit")
+    ap.add_argument("--raw", type=Path, help="source folder (default ./raw)")
+    ap.add_argument("--out", type=Path, help="output folder (default ./out)")
     args = ap.parse_args()
+    global RAW, OUT
+    RAW = args.raw.resolve() if args.raw else RAW
+    OUT = args.out.resolve() if args.out else OUT
 
     RAW.mkdir(exist_ok=True)
     OUT.mkdir(exist_ok=True)
@@ -366,8 +440,10 @@ def main() -> None:
     print("2/7 census");        t = t.merge(load_census(t), on="CTUID", how="left")
     print("3/7 transit");       t = t.merge(transit_departures(t), on="CTUID", how="left")
     print("4/7 storefronts");   t = t.merge(storefronts(t), on="CTUID", how="left")
+    t = t.merge(licences(t), on="CTUID", how="left")
     print("5/7 zoning");        t = t.merge(commercial_zoning(t), on="CTUID", how="left")
-    for c in ["departures", "n_stops", "units", "vacant", "biz", "comm_m2"]:
+    for c in ["departures", "n_stops", "units", "vacant", "shop_units", "biz",
+              *SHOP_CATEGORIES, "health", "comm_m2"]:
         t[c] = t[c].fillna(0)
 
     la = gpd.read_file(RAW / "local-area-boundary.geojson").to_crs(t.crs)[["name", "geometry"]]
@@ -393,6 +469,10 @@ def main() -> None:
     else:
         flag = "OK" if got == expected else f"MISMATCH, expected {expected:,}"
         print(f"\nvalidation: tract populations sum to {got:,}  {flag}")
+        for col, want in (("units", 8169), ("vacant", 1081), ("biz", 7956)):
+            n = int(t[col].sum())
+            print(f"validation: {col} sums to {n:,}  "
+                  + ("OK" if n == want else f"MISMATCH, expected {want:,}"))
 
 
 if __name__ == "__main__":

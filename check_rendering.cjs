@@ -30,6 +30,7 @@ const EXPECT = {
   noSurvey: 22,
   neighbourhoods: 22,
   layers: 8,
+  findings: 6,
 };
 
 let failures = 0;
@@ -92,28 +93,47 @@ function check(name, fn) {
       dots: document.querySelectorAll('#scatter .dot').length,
       linkDot: (link('9330056.02'), document.querySelectorAll('#scatter .dot.on').length),
       linkTract: (() => { const n = document.querySelectorAll('.tract.linked').length; link(''); return n; })(),
-      readLevels: (() => {
-        const out = {};
-        for (const lvl of ['brief', 'standard', 'full']) {
-          setReading(lvl, true);
-          out[lvl] = [...document.querySelectorAll('.fold')].filter(f => f.open).length;
+      tourSync: (() => { setMetric('vac_rate'); const a = document.getElementById('tourTitle').textContent;
+        setMetric('transit_density'); const b = document.getElementById('tourStep').textContent;
+        setMetric('comm_share'); showExtra(false); return [a, b]; })(),
+      glossaryAlign: getComputedStyle(document.querySelector('.glossary dd')).textAlign,
+      foldsOpenAtLoad: [...document.querySelectorAll('.fold')].filter(f => f.open).length,
+      foldCount: document.querySelectorAll('.fold').length,
+      findingsVisible: [...document.querySelectorAll('.findings li')].filter(li => li.offsetParent).length,
+      shortVersion: document.querySelector('#analysis .short')?.innerText.trim().split(/\s+/).length || 0,
+      labelCollisions: (() => {
+        // Every layer with notes: no visible neighbourhood label may sit under a
+        // note, and no two notes may overprint each other.
+        const bad = [];
+        const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        for (const layer of Object.keys(ANNOTATIONS)) {
+          setMetric(layer);
+          const ts = [...document.querySelectorAll('#map-notes .note-t')];
+          const vs = [...document.querySelectorAll('#map-notes .note-v')];
+          const notes = ts.map((t, i) => {
+            const a = t.getBoundingClientRect(), b = vs[i].getBoundingClientRect();
+            return { name: t.textContent, left: Math.min(a.left, b.left), right: Math.max(a.right, b.right),
+                     top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) };
+          });
+          const places = [...document.querySelectorAll('#map-places text')]
+            .filter(el => getComputedStyle(el).visibility !== 'hidden');
+          for (const n of notes) {
+            for (const p of places) if (hit(n, p.getBoundingClientRect()))
+              bad.push(`${layer}: note "${n.name}" covers label "${p.textContent}"`);
+            for (const m of notes) if (m !== n && m.name < n.name && hit(n, m))
+              bad.push(`${layer}: notes "${n.name}" and "${m.name}" overprint`);
+          }
         }
-        setReading('standard', true);
-        return out;
-      })(),
-      readWords: (() => {
-        const out = {};
-        const count = () => ['#analysis', '#methods']
-          .reduce((n, s) => n + document.querySelector(s).innerText.trim().split(/\s+/).length, 0);
-        for (const lvl of ['brief', 'standard', 'full']) { setReading(lvl, true); out[lvl] = count(); }
-        setReading('standard', true);
-        return out;
+        setMetric('comm_share');
+        return bad;
       })(),
       tocItems: document.querySelectorAll('#toc li').length,
       glTerms: document.querySelectorAll('.gl').length,
       glossaryRows: document.querySelectorAll('.glossary div').length,
       guessOpts: document.querySelectorAll('[data-guess]').length,
-      guessRight: 'zoning',
+      // read from the page, not typed: click an answer and see which one the page marks right
+      guessRight: (() => { document.querySelector('[data-guess]').click();
+        return document.querySelector('[data-guess].right')?.dataset.guess; })(),
       headlines: document.querySelectorAll('.headlines .hl').length,
       headlineBottom: Math.round(document.querySelector('.headlines').getBoundingClientRect().bottom),
       mapTop: Math.round(document.querySelector('.map-frame').getBoundingClientRect().top),
@@ -125,7 +145,6 @@ function check(name, fn) {
       thumbPaths: document.querySelectorAll('#mult-grid .mult svg path').length,
       ratioRange: (() => { const r = tracts.map(t => t.ratio);
         return [Math.min(...r).toFixed(2), Math.max(...r).toFixed(2)]; })(),
-      headline: document.getElementById('headline').textContent,
       validation: document.getElementById('validation-counts').textContent,
       layerCount: Object.keys(METRICS).length,
       totals: tracts.reduce((s, t) => ({
@@ -181,8 +200,6 @@ function check(name, fn) {
   check('units total', () => assert.equal(probe.totals.units, EXPECT.units));
   check('vacant total', () => assert.equal(probe.totals.vacant, EXPECT.vacant));
   check('surveyed tracts', () => assert.equal(probe.totals.surveyed, EXPECT.surveyedTracts));
-  check('headline matches totals', () => assert.match(probe.headline,
-    /13\.2% recorded vacant · the City recorded 1,081 of 8,169 inventoried ground-floor units as vacant along surveyed commercial streets in March\u00a02021 · 127 census tracts/));
   check('validation line matches totals', () => assert.match(probe.validation,
     /127 census tracts · 8,169 inventoried units · 1,081 recorded vacant \(13\.2%\)/));
 
@@ -229,14 +246,21 @@ function check(name, fn) {
     assert.equal(probe.linkDot, 1);
     assert.equal(probe.linkTract, 1);
   });
-  check('reading levels open progressively more', () => {
-    const {brief, standard, full} = probe.readLevels;
-    assert.equal(brief, 0, 'the brief read should open no evidence sections');
-    assert.ok(standard > brief && full > standard,
-      `expected brief < standard < full, got ${brief} < ${standard} < ${full}`);
-    assert.ok(probe.readWords.brief < probe.readWords.standard / 2,
-      'the brief read should be well under half the standard read');
+  check('findings show and every evidence section starts folded', () => {
+    assert.equal(probe.foldsOpenAtLoad, 0, probe.foldsOpenAtLoad + ' evidence sections open at load');
+    assert.ok(probe.foldCount >= 10, probe.foldCount + ' evidence sections');
+    assert.equal(probe.findingsVisible, EXPECT.findings);
   });
+  check('the walkthrough follows the layer tabs', () => {
+    assert.match(probe.tourSync[0], /vacancy/i);
+    assert.equal(probe.tourSync[1], 'Outside the walkthrough');
+  });
+  check('glossary definitions read left-aligned', () =>
+    assert.ok(['left', 'start'].includes(probe.glossaryAlign), probe.glossaryAlign));
+  check('the short version leads the analysis and stays short', () =>
+    assert.ok(probe.shortVersion > 80 && probe.shortVersion < 260, probe.shortVersion + ' words'));
+  check('no note covers a neighbourhood label or another note, desktop', () =>
+    assert.deepEqual(probe.labelCollisions, []));
   check('the contents rail lists every section', () =>
     assert.ok(probe.tocItems >= 12, probe.tocItems + ' entries'));
   check('every glossary term has a definition and a glossary row', () => {
@@ -245,7 +269,7 @@ function check(name, fn) {
   });
   check('the guess offers four answers and names the right one', () => {
     assert.equal(probe.guessOpts, 4);
-    assert.equal(probe.guessRight, 'zoning');
+    assert.equal(probe.guessRight, 'density');
   });
 
   console.log('\nmodel residual layer');
@@ -283,6 +307,33 @@ function check(name, fn) {
       return !(t.top >= f.bottom - 1 || t.bottom <= f.top + 1);
     })(),
     toolbarHeight: Math.round(document.querySelector('.toolbar').getBoundingClientRect().height),
+    mapTop: Math.round(document.querySelector('.map-frame').getBoundingClientRect().top + scrollY),
+    labelCollisions: (() => {
+        // Every layer with notes: no visible neighbourhood label may sit under a
+        // note, and no two notes may overprint each other.
+        const bad = [];
+        const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        for (const layer of Object.keys(ANNOTATIONS)) {
+          setMetric(layer);
+          const ts = [...document.querySelectorAll('#map-notes .note-t')];
+          const vs = [...document.querySelectorAll('#map-notes .note-v')];
+          const notes = ts.map((t, i) => {
+            const a = t.getBoundingClientRect(), b = vs[i].getBoundingClientRect();
+            return { name: t.textContent, left: Math.min(a.left, b.left), right: Math.max(a.right, b.right),
+                     top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) };
+          });
+          const places = [...document.querySelectorAll('#map-places text')]
+            .filter(el => getComputedStyle(el).visibility !== 'hidden');
+          for (const n of notes) {
+            for (const p of places) if (hit(n, p.getBoundingClientRect()))
+              bad.push(`${layer}: note "${n.name}" covers label "${p.textContent}"`);
+            for (const m of notes) if (m !== n && m.name < n.name && hit(n, m))
+              bad.push(`${layer}: notes "${n.name}" and "${m.name}" overprint`);
+          }
+        }
+        setMetric('comm_share');
+        return bad;
+      })(),
   }));
 
   console.log('\nphone at 390px');
@@ -294,6 +345,10 @@ function check(name, fn) {
     assert.equal(mobile.smallInlineTerms, 0));
   check('zoom controls do not cover the map', () =>
     assert.equal(mobile.toolsOverlapMap, false));
+  check('no note covers a neighbourhood label or another note, phone', () =>
+    assert.deepEqual(mobile.labelCollisions, []));
+  check('the map starts within the first screen on a phone', () =>
+    assert.ok(mobile.mapTop < 844, 'map starts ' + mobile.mapTop + 'px down'));
   check('the layer toolbar stays under three rows', () =>
     assert.ok(mobile.toolbarHeight < 130, mobile.toolbarHeight + 'px tall'));
 

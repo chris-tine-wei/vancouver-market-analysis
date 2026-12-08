@@ -1,0 +1,11 @@
+# City of Vancouver storefront inventory, units by year_recorded and category, all years.
+# Retrieved 2026-12-07 from https://opendata.vancouver.ca/api/explore/v2.1/catalog/datasets/
+#   storefronts-inventory/records?group_by=year_recorded,general_business_category&select=count(*) as n
+year,units,vacant,vacant_uc
+2020,8205,892,81
+2021,8169,989,92
+2022,8384,1006,75
+2023,8753,968,94
+2024,9107,905,106
+2025,9412,965,89
+2026,9610,910,99

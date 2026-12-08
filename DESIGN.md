@@ -14,17 +14,28 @@ the cost is stated. Nothing here is aspirational.
 
 A report with a map in it, not a map with a report attached.
 
-The deliverable is an argument: commercial zoning predicts where shops open,
-household income predicts which ones stay open. The map exists to let a reader
+The deliverable is an argument: location (population density, transit and
+commercial zoning) predicts where shops are, and none of it predicts which
+storefronts sit empty. The map exists to let a reader
 check that argument against a specific place. Every design decision resolves in
 favour of the argument being followed and verified, not in favour of the map
 being explored for its own sake.
 
-**The audience** is an urban planner or analyst who is interested in the question
-but does not know Vancouver's neighbourhoods. This is the single most
-consequential assumption in the file. It is why the map carries built-in
-annotations, why neighbourhood labels are always on, and why no sentence assumes
-the reader can place Commercial Drive or Shaughnessy from the name alone.
+**The audience is three readers, in this order** (changed 7 December 2026):
+
+1. **Any adult**, who should get the point in under a minute with no jargon:
+   the title, three plain tiles and the short version. Numbers there are
+   rounded into words ("about three-quarters", "1 in 8") and the verifier checks
+   that the rounding still matches the data.
+2. **The curious reader**, who reads the findings and uses the map.
+3. **The analyst or hiring manager**, who opens the evidence sections, which
+   start folded.
+
+Each reader can stop where they are satisfied. Earlier versions assumed the
+first reader was an urban planner who did not know Vancouver. That reader is
+still served: it is why the map carries built-in annotations and why no
+sentence assumes the reader can place Commercial Drive or Shaughnessy from the
+name alone.
 
 ---
 
@@ -36,23 +47,25 @@ the reader can place Commercial Drive or Shaughnessy from the name alone.
 
 | Family | Hex ramp ends | Answers |
 |---|---|---|
-| Terracotta | `#f4e5d6` → `#59271d` | where retail **is** — predicted score, actual shops, zoning, density |
-| Slate | `#e5edf3` → `#264961` | whether retail **survives** — vacancy, household income |
-| Olive | `#f0eee0` → `#464d2e` | neither — transit service |
+| Terracotta | `#f4e5d6` → `#59271d` | where retail **is** — index, actual shops, zoning, density, transit |
+| Slate | `#e5edf3` → `#264961` | whether retail **survives** — vacancy |
+| Olive | `#f0eee0` → `#464d2e` | neither — household income |
 | Diverging | `#264961` → `#f2efe6` → `#59271d` | where the model is **wrong** — residual |
 
 The diverging ramp is built from the two sequential families rather than from a
 stock scheme, so it belongs to the system: cool means fewer shops than predicted,
 warm means more, and the neutral middle is the page's own paper colour.
 
-### Why vacancy and income share a family
+### Why transit and income changed family (6 December 2026)
 
-They are the same question. Income is the only input that predicts survival, and
-vacancy is survival measured. Giving them one family is the argument stated in
-colour: when a reader switches between those two layers and the hue does not
-change, the page is telling them these two maps are about one thing. Giving each
-variable its own hue would be decorative — it would encode identity, which the
-legend already states, instead of meaning.
+The rule is that colour follows the question a variable answers, so when the
+answer changes the colour has to change with it. Vacancy and income used to
+share slate because income was reported as the strongest predictor of vacancy.
+The corrected beta-binomial model does not support that (p 0.074, and the
+signal comes from Strathcona), so income moved to olive, which answers neither
+question. Transit used to be olive because it appeared to add nothing to
+presence. The corrected count model finds it significant (p 0.0004), so it
+moved to terracotta with the other inputs that answer where retail is.
 
 ### What the ramps must satisfy
 
@@ -93,7 +106,7 @@ this from a dashboard; the sans carries everything functional.
 - `hyphens: manual` — no automatic hyphenation in the report. Broken words read
   as a printing accident on screen.
 - Non-breaking spaces bind every number to the thing it counts (`8,169 units`,
-  `p 0.38`, `49.25°N`). A figure split across a line break makes a reader
+  `p 0.25`, `49.25°N`). A figure split across a line break makes a reader
   re-read the sentence. These are applied to markup only, never inside `<script>`
   or `<style>`.
 
@@ -161,11 +174,15 @@ reader is likely to be reading.
 
 This is the load-bearing accommodation for the stated audience.
 
-- **Neighbourhood labels are always on**, with a paper-coloured stroke under
-  them (`paint-order: stroke`) so they survive any fill beneath.
+- **Neighbourhood labels are on by default**, with a paper-coloured stroke under
+  them (`paint-order: stroke`) so they survive any fill beneath. Where an
+  annotation lands on one, the neighbourhood label steps aside for that view: the
+  annotation carries a figure, the label only orients, and two overprinted
+  labels serve neither. If two annotations collide, the second moves clear.
+  `check_rendering.cjs` fails on any overlap at desktop or phone width.
 - **Two annotations per primary layer**, anchored on a real tract and captioned
   with a figure computed at build time, never typed. They name the extreme at
-  each end — Fairview Slopes at 92% zoned, Shaughnessy at 1.0% — so a reader
+  each end — Granville St at 89% zoned, Shaughnessy at 1.0% — so a reader
   learns the range and a place name in one glance.
 - An annotation **disappears when its tract leaves the view**. A leader line
   running off-frame to a label nobody can see is worse than no label.
@@ -177,16 +194,17 @@ This is the load-bearing accommodation for the stated audience.
 
 ## 6. Reading structure
 
-### Three depths, one document
+### Layers by scroll, not by mode
 
-`Findings only` / `Add the evidence` / `Everything` toggle which evidence
-sections are open — roughly 800, 2,800 and 3,700 words. The reading-time
-estimate is computed from the words actually on screen, not promised.
+The page reads top to bottom in three layers: a plain top screen (title, three
+tiles, the map), then the short version and the findings, then the evidence,
+whose sections start folded under their own headings. A reader stops where they
+are satisfied and never has to choose a mode first.
 
-This is progressive disclosure applied to an argument rather than to a UI: a
-reader who wants the conclusion is not made to scroll past the robustness
-checks, and a reviewer who wants the robustness checks does not have to be sent
-a different file.
+This replaced a `Findings only` / `Add the evidence` / `Everything` toggle on
+7 December 2026. The toggle asked every reader to decide how much they wanted
+before they knew what the piece said, and it sat between the headline numbers
+and the map, pushing the map below the first phone screen.
 
 ### The map follows the text
 
@@ -213,6 +231,11 @@ Vacancy, Model error), so the step and the thing it draws carry one name.
 
 A progress dot asks for a commitment before showing what is being committed to.
 A labelled step does not.
+
+The walkthrough and the layer tabs describe one map, so they always agree. Any
+layer change, by tab, by the pinned map following the text or by a shared link,
+moves the walkthrough to that layer's step. A layer with no step says so, and
+Next resumes where the reader left off.
 
 ### Four layers carry the argument; four more are available
 
@@ -275,13 +298,18 @@ transition that exists to feel responsive.
 
 Two scripts are a standing condition of any visual change, not a QA step:
 
-- `verify_published_figures.py` — re-derives all 67 figures from
-  `data/tracts_v6.gpkg`, plus 17 guards against stale values from
-  superseded versions reappearing in prose.
+- `verify_published_figures.py` — re-derives 146 figures, including the
+  rounded words of the plain summary, checks the map annotations and the
+  share-preview text in the page head, plus 33 guards against stale values from
+  superseded versions.
 - `check_rendering.cjs` — drives a real browser: every tract renders,
   every layer uses at least four classes, annotations stay inside the frame at
-  every zoom on every layer, selection draws a cased line, controls do not cover
-  the map, nothing overflows at 390px.
+  every zoom on every layer and never cover a label at desktop or phone width,
+  the map starts within the first phone screen, the walkthrough follows the
+  tabs, selection draws a cased line, controls do not cover the map, nothing
+  overflows at 390px.
+- `make_og_card.cjs` — the link-preview image is rebuilt from the page's own
+  title and map, so a corrected finding cannot survive in a shared preview.
 
 A design decision that cannot survive both is not shipped.
 

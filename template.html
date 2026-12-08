@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fbf9f5">
-<title>What Zoning Reveals About Vancouver’s Shopping Streets</title>
-<meta name="description" content="Commercial zoning had the strongest individual relationship with business licence density across Vancouver’s 127 census tracts. Household income mattered for a different question: where storefronts stood vacant.">
+<title>__TITLE__</title>
+<meta name="description" content="Where people live, where buses run and where shops are allowed explain about three-quarters of where Vancouver’s shops are. None of them predicts which shop spaces sit empty. A map of 127 census tracts, 2021.">
 <link rel="canonical" href="https://chris-tine-wei.github.io/vancouver-market-analysis/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Christine Peng">
 <meta property="og:url" content="https://chris-tine-wei.github.io/vancouver-market-analysis/">
-<meta property="og:title" content="What Zoning Reveals About Vancouver’s Shopping Streets">
-<meta property="og:description" content="Commercial zoning had the strongest individual relationship with business licence density across Vancouver’s 127 census tracts. Household income mattered for a different question: where storefronts stood vacant.">
+<meta property="og:title" content="__TITLE__">
+<meta property="og:description" content="Where people live, where buses run and where shops are allowed explain about three-quarters of where Vancouver’s shops are. None of them predicts which shop spaces sit empty. A map of 127 census tracts, 2021.">
 <meta property="og:image" content="https://chris-tine-wei.github.io/vancouver-market-analysis/docs/og-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -155,6 +155,7 @@ summary{cursor:pointer;font-weight:650;color:var(--accent);min-height:30px}
 .note-t{font-weight:600;font-family:var(--sans);fill:#1b1a17;stroke:var(--paper);paint-order:stroke}
 .note-v{font-weight:400;font-family:var(--sans);fill:#4a473f;stroke:var(--paper);paint-order:stroke}
 #map-notes{pointer-events:none}
+#map-places text.occluded{visibility:hidden}
 #map-notes[hidden]{display:none}
 
 /* ---------- line breaking ----------
@@ -197,7 +198,8 @@ p,li,dd,.note,.src,.hl p,.g-ans,.f-s,.legend-bin,blockquote{text-wrap:pretty}
 .glossary div{display:grid;grid-template-columns:minmax(9rem,13rem) 1fr;gap:.3rem .9rem;
               padding:.45rem 0;border-bottom:1px solid var(--rule)}
 .glossary dt{font-weight:700;font-size:.92rem}
-.glossary dd{margin:0;font-size:.92rem;color:var(--ink-2);line-height:1.5}
+.glossary dd{margin:0;font-size:.92rem;color:var(--ink-2);line-height:1.5;text-align:left;
+  font-variant-numeric:normal;font-weight:400}
 @media(max-width:620px){.glossary div{grid-template-columns:1fr;gap:.1rem}}
 @media print{.gl{border-bottom:0}}
 
@@ -299,152 +301,6 @@ p,li,dd,.note,.src,.hl p,.g-ans,.f-s,.legend-bin,blockquote{text-wrap:pretty}
 .tag.moderate{color:#8a5a1f;background:#f7eedd;border:1px solid #e3d0ab}
 
 
-/* ---------- reading length, contents rail, and a map that follows the text ----------
-   Three reading depths set which evidence sections are open. The rail is built
-   from the headings themselves so it cannot drift from the document. And as a
-   section scrolls into view the pinned map switches to the layer that section is
-   about, which is the whole point of pinning it. */
-const FOLDS=[...document.querySelectorAll('.fold')];
-const LEVELS={brief:[],standard:['standard'],full:['standard','full']};
-const READ_NOTE={brief:'What I found and what to do with it.',
-                 standard:'The analysis behind each finding.',
-                 full:'Every table, robustness check and limitation.'};
-// A real estimate from the words actually on screen, rather than a promised number.
-function readingTime(){
-  const words=['#analysis','#methods'].reduce((n,sel)=>{
-    const el=document.querySelector(sel);
-    return n+(el?el.innerText.trim().split(/\s+/).length:0);},0);
-  return Math.max(1,Math.round(words/230));
-}
-function setReading(level,focus){
-  FOLDS.forEach(f=>{ f.open=LEVELS[level].includes(f.dataset.level); });
-  document.querySelectorAll('.readbar [data-read]').forEach(b=>
-    b.setAttribute('aria-pressed',String(b.dataset.read===level)));
-  byId('readNote').textContent=READ_NOTE[level]+' About '+readingTime()+' minutes.';
-  try{ localStorage.setItem('readingLevel',level); }catch(e){}
-  if(focus)buildToc();
-}
-document.querySelectorAll('.readbar [data-read]').forEach(b=>
-  b.addEventListener('click',()=>setReading(b.dataset.read,true)));
-
-const tocList=document.querySelector('#toc ol');
-let tocLinks=[];
-function buildToc(){
-  const heads=[...document.querySelectorAll('#analysis h3, #analysis .fold > summary .f-h, #methods h3')];
-  tocList.replaceChildren();
-  tocLinks=heads.map((h,i)=>{
-    const id=h.id||('sec-'+i);
-    const target=h.closest('.fold')||h;
-    if(!target.id)target.id=id;
-    const li=document.createElement('li');
-    const a=document.createElement('a');
-    a.href='#'+target.id;
-    a.textContent=h.textContent;
-    a.addEventListener('click',e=>{
-      e.preventDefault();
-      const f=h.closest('.fold'); if(f&&!f.open)f.open=true;
-      target.scrollIntoView({block:'start',
-        behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
-      history.replaceState&&null;
-    });
-    li.append(a); tocList.append(li);
-    return {a,target};
-  });
-}
-buildToc();
-
-// scroll-spy for the rail, and the layer swap for the pinned map
-let spy=null;
-function startSpy(){
-  if(spy)spy.disconnect();
-  spy=new IntersectionObserver(entries=>{
-    for(const e of entries){
-      if(!e.isIntersecting)continue;
-      const el=e.target;
-      tocLinks.forEach(l=>l.a.setAttribute('aria-current',String(l.target===el)));
-      const layer=el.dataset.layer||el.querySelector?.('[data-layer]')?.dataset.layer;
-      if(layer&&METRICS[layer]&&layer!==metric&&followMap)setMetric(layer);
-    }
-  },{rootMargin:'-15% 0px -70% 0px',threshold:0});
-  document.querySelectorAll('#analysis h3, #analysis .fold, #methods h3').forEach(el=>spy.observe(el));
-}
-let followMap=matchMedia('(min-width:1101px)').matches;
-startSpy();
-
-try{ const saved=localStorage.getItem('readingLevel');
-     setReading(saved&&LEVELS[saved]?saved:'standard',true); }
-catch(e){ setReading('standard',true); }
-
-
-
-/* ---------- the guess ----------
-   The piece's own story is that the author weighted income highest and was wrong,
-   so inviting the reader to be wrong first is honest rather than decorative. It
-   also means the finding lands before the tables arrive to justify it. */
-(function guess(){
-  const wrap=byId('guess'); if(!wrap)return;
-  const ans=byId('guessAnswer');
-  const COPY={
-    zoning:'Correct, and you are in a minority. Commercial zoning alone explains 59&nbsp;percent of '+
-      'where storefronts are. I weighted household income highest when I built this and it turned '+
-      'out to be the weakest of the four.',
-    density:'Reasonable, and it is the second strongest, explaining 51&nbsp;percent on its own. But '+
-      'commercial zoning beats it at 59&nbsp;percent, and zoning keeps its effect once density is in '+
-      'the model.',
-    transit:'This is the one that fooled me too. Transit looks strong until commercial zoning is '+
-      'measured properly, because bus routes and retail zoning follow the same arterials. With '+
-      'zoning in the model, transit lands at p&nbsp;0.38, meaning no detectable effect.',
-    income:'That was my answer as well, and I weighted it at 45&nbsp;percent. Against 8,169 real '+
-      'storefronts it was the weakest of the four, at p&nbsp;0.10. It does predict something, but a '+
-      'different question entirely: whether shops stay open.'
-  };
-  wrap.querySelectorAll('[data-guess]').forEach(b=>b.addEventListener('click',()=>{
-    wrap.querySelectorAll('[data-guess]').forEach(o=>{
-      o.setAttribute('aria-pressed',String(o===b));
-      o.classList.toggle('right',o.dataset.guess==='zoning');
-    });
-    ans.textContent=COPY[b.dataset.guess];
-    ans.hidden=false;
-    if(METRICS.comm_share)setMetric('comm_share');
-  }));
-})();
-
-/* ---------- glossary tooltips ----------
-   The audience knows zoning and census geography but not Wilson intervals, so
-   the terms explain themselves in place. Hover, focus or tap all work, and every
-   definition is also listed in full under Methods. */
-(function glossary(){
-  const pop=byId('gl-pop');
-  let open=null;
-  function show(btn){
-    pop.textContent=btn.dataset.def;
-    pop.hidden=false;
-    const r=btn.getBoundingClientRect();
-    const w=pop.offsetWidth, h=pop.offsetHeight;
-    let x=r.left+window.scrollX+r.width/2-w/2;
-    x=Math.max(8,Math.min(x,document.documentElement.clientWidth-w-8));
-    let y=r.top+window.scrollY-h-8;
-    if(y<window.scrollY+4)y=r.bottom+window.scrollY+8;
-    pop.style.left=x+'px'; pop.style.top=y+'px';
-    open=btn;
-  }
-  function hide(){ pop.hidden=true; open=null; }
-  document.querySelectorAll('.gl').forEach(btn=>{
-    btn.addEventListener('mouseenter',()=>show(btn));
-    btn.addEventListener('mouseleave',hide);
-    btn.addEventListener('focus',()=>show(btn));
-    btn.addEventListener('blur',hide);
-    btn.addEventListener('click',e=>{e.preventDefault(); open===btn?hide():show(btn);});
-  });
-  addEventListener('keydown',e=>{if(e.key==='Escape')hide();});
-  // Scrolling dismisses a hovered tip, but a keyboard user has focus on the term
-  // and would lose the definition the moment the browser scrolled it into view.
-  addEventListener('scroll',()=>{
-    if(!open)return;
-    if(document.activeElement===open)show(open); else hide();
-  },{passive:true});
-})();
-
 /* ---------- walkthrough ---------- */
 .tour{display:flex;align-items:flex-start;gap:.9rem;flex-wrap:wrap;background:var(--surface);
       border:1px solid var(--rule);border-radius:4px;padding:.85rem 1rem;margin:.9rem 0 0}
@@ -492,7 +348,17 @@ catch(e){ setReading('standard',true); }
 .tbl td.vac{white-space:nowrap}
 .tbl td.vac.hi{background:#f6f2e9;font-weight:700}
 .tbl td.na{white-space:nowrap;color:var(--muted)}
-.table-scroll{overflow-x:auto;max-width:min(100%,690px);margin:.6rem 0;-webkit-overflow-scrolling:touch}
+.table-scroll{overflow-x:auto;max-width:min(100%,690px);margin:.6rem 0;-webkit-overflow-scrolling:touch;
+  /* Scroll shadows: a soft edge appears on whichever side has more table, and
+     disappears at the end, so a reader on a phone can see the table continues. */
+  background:
+    linear-gradient(to right,var(--surface) 30%,rgba(255,255,255,0)),
+    linear-gradient(to left,var(--surface) 30%,rgba(255,255,255,0)) 100% 0,
+    radial-gradient(farthest-side at 0 50%,rgba(27,26,23,.16),rgba(27,26,23,0)),
+    radial-gradient(farthest-side at 100% 50%,rgba(27,26,23,.16),rgba(27,26,23,0)) 100% 0;
+  background-repeat:no-repeat;
+  background-size:36px 100%,36px 100%,12px 100%,12px 100%;
+  background-attachment:local,local,scroll,scroll}
 .table-scroll.wide{max-width:100%}
 .table-scroll .tbl{min-width:min(100%,430px)}
 .src{font-size:.88rem;color:var(--muted);line-height:1.6;max-width:80ch}
@@ -541,9 +407,9 @@ footer p{margin:0}
 <header>
   <div class="wrap header-inner">
     <div>
-      <h1>What Zoning Reveals About Vancouver’s Shopping Streets</h1>
-      <p class="subtitle">Where business licence records cluster, and where storefronts stood vacant
-      in the City’s March&nbsp;2021 inventory.</p>
+      <h1>__TITLE__</h1>
+      <p class="subtitle">Where shops cluster across Vancouver, and which shop spaces stood empty,
+      using City of Vancouver records from 2021.</p>
     </div>
     <nav class="header-actions" aria-label="Project">
       <a href="#analysis" class="button">Read the analysis</a>
@@ -553,36 +419,25 @@ footer p{margin:0}
 </header>
 
 <main class="wrap">
-  <div class="standfirst">
-    <p id="headline"></p>
-  </div>
-
   <section class="headlines" aria-label="What the analysis found">
     <div class="hl">
-      <div class="n">59%</div>
-      <p>of the variation in <strong>licence density</strong> is accounted for by commercial zoning
-      on its own, the strongest of the four factors taken one at a time.</p>
+      <div class="n">506 vs 7</div>
+      <p><strong>shop licences</strong> per square kilometre, Downtown against Shaughnessy. Where
+      people live, where buses run and where shops are allowed explain about three-quarters of
+      gaps like this.</p>
     </div>
     <div class="hl">
-      <div class="n">13%</div>
-      <p>of the variation in <strong>recorded vacancy</strong> is accounted for by the same four
-      factors. Location answers one question well and the other poorly.</p>
+      <div class="n">1&nbsp;in&nbsp;8</div>
+      <p>street-level <strong>shop spaces stood empty</strong> in 2021. Location could not predict
+      which ones.</p>
     </div>
     <div class="hl">
-      <div class="n">5&nbsp;pts</div>
-      <p>more vacancy in the <strong>poorest</strong> quarter of surveyed tracts than the
-      <strong>richest</strong>, 15.8% against 10.9%. Income is the factor that tracks survival.</p>
+      <div class="n">16 vs 12</div>
+      <p>empty shop spaces in every 100 in <strong>Downtown and Strathcona</strong>, compared with
+      the rest of the city.</p>
     </div>
-    <p class="hl-more"><a href="#analysis">All six findings, the method and the limits</a></p>
+    <p class="hl-more"><a href="#analysis">Read the short version</a></p>
   </section>
-
-  <div class="readbar" role="group" aria-label="How much to read">
-    <span class="rb-lab">Read</span>
-    <button type="button" data-read="brief" aria-pressed="false">Findings only</button>
-    <button type="button" data-read="standard" aria-pressed="true">Add the evidence</button>
-    <button type="button" data-read="full" aria-pressed="false">Everything</button>
-    <span class="rb-note" id="readNote"></span>
-  </div>
 
   <div class="reading">
     <div class="stage">
@@ -673,37 +528,52 @@ footer p{margin:0}
   <!-- ===================== ANALYSIS ===================== -->
   <section class="report" id="analysis" aria-labelledby="analysis-title">
     <h2 id="analysis-title">What the analysis found</h2>
-    <p class="lede">Commercial zoning had the strongest individual relationship with business
-    licence density of the four factors I tested across Vancouver&rsquo;s 127&nbsp;census tracts. On its
-    own it accounts for 59&nbsp;percent of the variation in licence records per square kilometre.
-    Population density, the next strongest, accounts for 51&nbsp;percent. All four together reach
-    71&nbsp;percent.</p>
+
+    <h3 data-layer="biz_density">The short version</h3>
+    <div class="short">
+__SHORT_VERSION__
+    </div>
+
+    <h3 data-layer="comm_share">In more detail</h3>
+    <p class="lede">Four location factors &mdash; population density, transit service, commercial
+    zoning and household income &mdash; together account for 73&nbsp;percent of the variation in
+    business licence records across Vancouver&rsquo;s 127&nbsp;census tracts. Against which storefronts
+    the City found empty, the same four factors predict almost nothing.</p>
     <p>I expected household income to matter most, and weighted it accordingly when I started. It
-    came last for this question, at p&nbsp;0.10, improving the fit by 0.004. It turned out to be far
-    more informative when I asked a different one: where did the City record a higher share of
-    vacant storefronts? There, income is the strongest term in the model, at p below 0.0001.</p>
-    <p>That split is what this piece is built around. Zoning tells you where a shop can open.
-    Income tells you something about whether it stays.</p>
+    did not hold up for either question. It adds nothing detectable to where shops are, at
+    p&nbsp;0.25. An earlier version of this page reported it as the strongest predictor of vacancy.
+    That result came from a model that understated its own uncertainty, and from two
+    neighbourhoods. Corrected, income is not significant against vacancy either, at p&nbsp;0.074.</p>
+    <p>That is what this piece is built around. Where people live, where the buses run and where
+    the bylaw allows retail tell you a lot about where shops are. They tell you very little about
+    which ones stay full.</p>
 
     <h3 data-layer="biz_density">Two ways to look at the same street</h3>
-    <p>To map where businesses cluster, I used City of Vancouver business licence records issued
-    in 2021 for food and drink, retail, personal care and bank branches. Health services are
-    excluded: a physiotherapy clinic is not a shop in the sense this piece means. That leaves
-    7,956&nbsp;qualifying records, which I divided by tract land area. The licence data covers all
-    127&nbsp;tracts.</p>
-    <p>To map vacancy, I used the City&rsquo;s ground-floor storefront inventory, which City staff
+    <p>This piece uses two City datasets, and it keeps their names apart. <strong>Shop
+    licences</strong> show where shops are. <strong>Storefront spaces</strong> show which ones
+    stood empty.</p>
+    <p>For shop licences, I used City of Vancouver business licence records issued in 2021 for food
+    and drink, retail, personal care and bank branches. Health services are excluded: a
+    physiotherapy clinic is not a shop in the sense this piece means. That leaves
+    7,956&nbsp;qualifying licence records, which I divided by tract land area. The licence data
+    covers all 127&nbsp;tracts. A licence is not always a separate shop. Some businesses hold two,
+    such as a gas station that also sells groceries. Counting each business once gives
+    7,615&nbsp;instead and changes none of the findings.</p>
+    <p>For storefront spaces, I used the City&rsquo;s ground-floor storefront inventory, which City staff
     compile by visual inspection of ground-floor commercial retail units. The City runs it every
     spring, in March or April, and the 2021&nbsp;wave was completed in March. It reached
     105&nbsp;tracts. The map shades the 82&nbsp;with at least 20&nbsp;inventoried units and shows coverage
     separately for the rest. Each unit counts once, regardless of size.</p>
+    <p>The City counts spaces under construction as vacant: 92 of the 1,081. Leaving them out
+    lowers citywide vacancy from 13.2 to 12.1&nbsp;percent and changes none of the findings.</p>
     <p>Both are 2021 observations. A current leasing assessment would need updated availability,
     leasable floor area and asking rents, none of which this dataset carries.</p>
 
     <div class="guess" id="guess">
       <p class="g-q"><strong>Before the numbers:</strong> four things were measured for every
       census tract &mdash; population density, transit service, household income, and how much of
-      the tract is zoned for retail. Which one best predicts where Vancouver&rsquo;s shops actually
-      are?</p>
+      the tract is zoned for retail. Which one most reliably predicts where Vancouver&rsquo;s shops
+      actually are?</p>
       <div class="g-opts" role="group" aria-label="Your guess">
         <button type="button" data-guess="density">Population density</button>
         <button type="button" data-guess="transit">Transit service</button>
@@ -716,30 +586,32 @@ footer p{margin:0}
     <h3 data-layer="comm_share">The six findings</h3>
     <ol class="findings">
       <li><span class="tag strong">Strong evidence</span>
-        <strong>Commercial zoning is a useful first layer for a corridor review.</strong>
-        Tracts with more land in the selected commercial districts had more qualifying licence
-        records per square kilometre, and the relationship is close: across all 127&nbsp;tracts the
-        two rank-correlate at 0.92. Of the 41&nbsp;tracts with at least 10&nbsp;percent of their area in
-        those districts, none falls below the citywide median of 59&nbsp;records per square kilometre.
-        Adding population density lifts the fit from 0.59 to 0.70. Density, transit and income
-        together reach 0.62, so zoning wins as a single variable rather than against the other
-        three combined.</li>
+        <strong>Population density is the steadiest predictor of where shops are.</strong>
+        It is significant in the main model, without Downtown, and with stop counts in place of
+        departures. It stays significant in 98 to 100&nbsp;percent of random re-drawings of the tract
+        boundaries at 60 and 90&nbsp;zones, and in 177 of 200 at 40. Holding the other three fixed, a tract with twice the
+        population density carries about 59&nbsp;percent more licence records.</li>
+      <li><span class="tag moderate">Moderate evidence</span>
+        <strong>Commercial zoning and transit both matter, and the data cannot cleanly separate
+        them.</strong> On its own each accounts for 58&nbsp;percent of the variation. Both are
+        significant in the main model, zoning at p&nbsp;0.037 and transit at p&nbsp;0.0004. But each loses
+        significance in at least one robustness check, because the buses run along the same
+        arterials the bylaw zones for retail. Of the two, zoning is the steadier when the tract
+        boundaries are redrawn. Of the 41&nbsp;tracts with at least 10&nbsp;percent of their area zoned
+        commercial, none falls below the citywide median of 59&nbsp;records per square kilometre.</li>
       <li><span class="tag strong">Strong evidence</span>
-        <strong>Correcting the zoning layer changed how I read transit.</strong>
-        Scheduled departures land at p&nbsp;0.38 once zoning is measured by areal overlap &mdash; little
-        evidence of a separate relationship. Under the earlier centroid measure transit had looked
-        significant at p&nbsp;0.0012. Commercial zoning and bus service follow the same main streets,
-        which makes their contributions hard to separate at this scale.</li>
-      <li><span class="tag strong">Strong evidence</span>
-        <strong>The same four factors barely reach vacancy.</strong> They account for
-        71&nbsp;percent of the variation in where licence records are and 13&nbsp;percent of the variation
-        in whether storefronts sit empty. Location answers one question well and the other
+        <strong>The same four factors barely reach vacancy.</strong> Ranked against each other,
+        the model&rsquo;s predictions line up closely with actual licence counts, at a rank correlation
+        of 0.84, and weakly with recorded vacancy, at 0.24. None of the four factors is a
+        significant predictor of vacancy. Location answers one question well and the other
         poorly.</li>
-      <li><span class="tag strong">Strong evidence</span>
-        <strong>Higher-income tracts generally had lower recorded vacancy.</strong> Income is the
-        weakest factor for licence density, at p&nbsp;0.10, and the strongest for vacancy, at p below
-        0.0001. Across the 82&nbsp;tracts with at least 20&nbsp;inventoried units, the poorest quartile by
-        income ran 15.8&nbsp;percent vacant against 10.9&nbsp;percent in the richest.</li>
+      <li><span class="tag moderate">Moderate evidence</span>
+        <strong>Vacancy clusters in Downtown and Strathcona more than by income.</strong> Those two
+        neighbourhoods hold 24.6&nbsp;percent of surveyed storefronts and 29.5&nbsp;percent of the empty
+        ones, at 15.9&nbsp;percent vacant against 12.4&nbsp;percent elsewhere. On its own, income looks like
+        a predictor of vacancy, at p&nbsp;0.021. Leave out Strathcona&rsquo;s four surveyed tracts and that
+        disappears, at p&nbsp;0.46. Outside the two neighbourhoods, the income quartiles run 10.6,
+        12.3, 15.2 and 10.6&nbsp;percent vacant, poorest to richest: no pattern.</li>
       <li><span class="tag strong">Strong evidence</span>
         <strong>Where the bylaw permits retail, licence records are already there.</strong>
         Permitted-but-unused retail land is rare at this scale. Measured against zoned land rather
@@ -747,21 +619,22 @@ footer p{margin:0}
         city average, which points at demand rather than permission.</li>
       <li><span class="tag moderate">Moderate evidence</span>
         <strong>Some established shopping streets exceeded the model&rsquo;s estimates.</strong>
-        Only 25&nbsp;of 127&nbsp;tracts land within 20&nbsp;percent of their fitted licence density. One tract
-        on Commercial&nbsp;Drive holds 130&nbsp;records, 195 per square kilometre, against a fitted 40.
-        Tracts on West&nbsp;Broadway and Main&nbsp;Street come in 6.0 and 4.5&nbsp;times above.</li>
+        Only 29&nbsp;of 127&nbsp;tracts land within 20&nbsp;percent of their fitted licence density. One tract
+        on Commercial&nbsp;Drive holds 130&nbsp;records, 195 per square kilometre, against a fitted 53.
+        Tracts on West&nbsp;Broadway in Mount Pleasant and on West&nbsp;4th&nbsp;Avenue come in 5.9 and
+        3.3&nbsp;times above.</li>
     </ol>
 
     <h3 data-layer="comm_share">What this means if you are choosing a site</h3>
-    <p><strong>Screen on commercial zoning first, then population density.</strong> Zoning is not a
-    box to tick at the end of a search. It is the strongest predictor in the data, and it is public
-    and free to download. Density tells you how many people that permission can reach.</p>
-    <p><strong>Do not use transit access as a demand signal.</strong> Good bus service is real and
-    it matters to customers, but in this data it carries no information that commercial zoning does
-    not already carry. Screening on it twice will not improve a shortlist.</p>
-    <p><strong>Treat household income as a risk measure, not a demand measure.</strong> It will not
-    tell you whether a street has enough customers. It is the best single signal here for whether
-    storefronts on that street tend to stay occupied.</p>
+    <p><strong>Screen on population density and commercial zoning.</strong> Density is the most
+    reliable predictor in the data. Zoning tells you where retail is permitted at all, and it is
+    public and free to download.</p>
+    <p><strong>Treat transit and zoning as one signal, not two.</strong> Both matter, but they run
+    along the same streets. A corridor that scores well on one usually scores well on the other,
+    so counting both will overstate how strong a site is.</p>
+    <p><strong>Do not use household income to judge vacancy risk.</strong> In this data it does
+    not predict which storefronts sit empty once Downtown and Strathcona are set aside. Look at
+    the street&rsquo;s own recorded vacancy instead.</p>
     <p><strong>Check the model-error layer before committing.</strong> Where the actual count sits
     far from the prediction, these four variables are not the story and local knowledge is doing
     the work. That is where a site visit earns its cost.</p>
@@ -783,19 +656,19 @@ footer p{margin:0}
     licence density move together almost monotonically, at a rank correlation of
     __SF_RHO__. Of the __SF_N_ZONED10__&nbsp;tracts zoned at least 10&nbsp;percent commercial,
     __SF_ZONED10_BELOW_CLAUSE__ below the citywide median of
-    __SF_MEDIAN_BIZ_DENSITY__&nbsp;businesses per square&nbsp;kilometre. Where the bylaw allows
+    __SF_MEDIAN_BIZ_DENSITY__&nbsp;licences per square&nbsp;kilometre. Where the bylaw allows
     ground-floor retail at any scale, retail has arrived.</p>
-    <p>A shortfall only becomes visible when the denominator changes. Businesses per square
+    <p>A shortfall only becomes visible when the denominator changes. Licences per square
     kilometre <em>of tract</em> is a density measure: it mostly reports how much of the tract is
-    houses. Businesses per square kilometre <em>of commercially zoned land</em> asks something
+    houses. Licences per square kilometre <em>of commercially zoned land</em> asks something
     narrower and more useful, which is whether the permission that exists has been taken up. Across
     the __SF_N_ELIGIBLE__&nbsp;tracts carrying at least 0.05&nbsp;km&sup2; of commercial zoning, the
-    median is __SF_FILL_MEDIAN__&nbsp;businesses per square kilometre of zoned land. These six sit
+    median is __SF_FILL_MEDIAN__&nbsp;licences per square kilometre of zoned land. These six sit
     furthest below it.</p>
     <div class="table-scroll wide">
       <table class="tbl">
         <thead><tr><th scope="col">Tract</th><th scope="col">Zoned</th>
-          <th scope="col">Zoned km&sup2;</th><th scope="col">Businesses</th>
+          <th scope="col">Zoned km&sup2;</th><th scope="col">Licences</th>
           <th scope="col">Per km&sup2; zoned</th><th scope="col">Vacancy</th></tr></thead>
         <tbody>__SHORTFALL_ROWS__</tbody>
       </table>
@@ -818,10 +691,9 @@ footer p{margin:0}
     __SF_CITY_VAC__&nbsp;percent.</p>
     <p><strong>What this means for a planner.</strong> On this evidence, upzoning for retail is not
     the lever these particular places need, because the permission is already granted and partly
-    unused. That is the second finding of this piece arriving from a different direction: zoning
-    governs where retail is possible, and something else — in this data, household income, which is
-    the only input that predicts vacancy — governs whether it holds. A rezoning answers the first
-    question. It does not answer the second.</p>
+    unused. That is the third finding of this piece arriving from a different direction: zoning
+    governs where retail is possible, and something none of these four inputs measure governs
+    whether it holds. A rezoning answers the first question. It does not answer the second.</p>
     <p class="note">One caution on direction. This is a cross-section of 2021, so it cannot
     separate a street that never filled from one that filled and then emptied. Both appear here as
     a low count against a wide permission. Distinguishing them needs the City's licence records
@@ -829,11 +701,11 @@ footer p{margin:0}
     </details>
 
     <details class="fold" data-level="standard" data-layer="comm_share">
-      <summary><span class="f-h">What predicts licence density</span><span class="f-s">Commercial zoning alone accounts for 59&nbsp;percent; transit adds nothing detectable</span></summary>
+      <summary><span class="f-h">What predicts licence density</span><span class="f-s">Density, transit and zoning all matter; together with income they account for 73&nbsp;percent</span></summary>
     <p>I took the 7,956&nbsp;qualifying business licence records issued in 2021, divided them by
-    <button type="button" class="gl" data-def="A small, stable statistical area used by Statistics Canada, usually 2,500 to 8,000 people. Vancouver has 127&nbsp;of them.">census tract</button> land area, and fitted a regression on that density using four
-    factors: population density, TransLink service levels, household income and commercial
-    zoning.</p>
+    <button type="button" class="gl" data-def="A small, stable statistical area used by Statistics Canada, usually 2,500 to 8,000 people. Vancouver has 127&nbsp;of them.">census tract</button> and fitted a <button type="button" class="gl" data-def="A regression for counts. It allows the counts to vary more than a simple Poisson model would, and it adjusts for tract size directly, so bigger tracts are not mistaken for busier ones.">negative binomial model</button> on the
+    counts, adjusted for each tract&rsquo;s land area, using four factors: population density,
+    TransLink service levels, household income and commercial zoning.</p>
     <p>Two storefront datasets appear in this piece and they are not interchangeable. The City&rsquo;s
     inventory is a physical count, compiled by visual inspection of ground-floor commercial retail
     units each spring, and it is the only source that records vacancy &mdash; but it only covers
@@ -841,94 +713,120 @@ footer p{margin:0}
     whether a unit is occupied. The map uses licences for the citywide picture and the inventory
     for anything about vacancy. In any given tract the two counts differ, by design, and they are
     labelled separately everywhere they appear.</p>
-    <p>Commercial zoning did almost all the work. On its own it accounts for 59&nbsp;percent of the
-    variation in licence density, nearly as much as all four factors together. Population density
-    adds real signal on top of it, lifting the fit to 0.70. Income does not, at p&nbsp;0.10. Transit
-    lands at p&nbsp;0.38 and adds nothing detectable.</p>
+    <p>Three of the four factors carry real signal. Taken one at a time, transit and commercial
+    zoning each account for 58&nbsp;percent of the variation and population density for
+    53&nbsp;percent. Income accounts for 28&nbsp;percent alone, but once the other three are known it
+    adds nothing detectable, at p&nbsp;0.25.</p>
     <div class="table-scroll">
       <table class="tbl">
-        <thead><tr><th scope="col">Predicting where shops are</th><th scope="col">R&sup2;</th>
-          <th scope="col">Share of variation explained</th></tr></thead>
+        <thead><tr><th scope="col">Predicting where shops are</th><th scope="col">Variation explained</th></tr></thead>
         <tbody>
-          <tr><td>Income weighted highest, at 45&nbsp;percent</td><td>0.41</td><td>41&nbsp;percent</td></tr>
-          <tr><td>Density alone</td><td>0.51</td><td>51&nbsp;percent</td></tr>
-          <tr><td>Commercial zoning alone</td><td>0.59</td><td>59&nbsp;percent</td></tr>
-          <tr><td>Density and transit</td><td>0.61</td><td>61&nbsp;percent</td></tr>
-          <tr class="win"><td>All four inputs</td><td>0.71</td><td>71&nbsp;percent</td></tr>
+          <tr><td>Income alone</td><td>0.28</td></tr>
+          <tr><td>Density alone</td><td>0.53</td></tr>
+          <tr><td>Commercial zoning alone</td><td>0.58</td></tr>
+          <tr><td>Transit alone</td><td>0.58</td></tr>
+          <tr><td>Density and transit</td><td>0.68</td></tr>
+          <tr><td>Density and zoning</td><td>0.70</td></tr>
+          <tr class="win"><td>All four inputs</td><td>0.73</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="src">R&sup2; is the share of the variation in licence density that a model
-    accounts for. A value of 0.71 means the four inputs explain 71&nbsp;percent of why some tracts have
-    more shops than others, leaving 29&nbsp;percent to everything not measured here.</p>
-    <p>The transit result corrects an error in an earlier version of this analysis. Commercial
-    zoning follows the arterials, and the arterials are where the buses run, so a poor zoning
-    measurement left transit standing in for zoning. Once zoning is measured by true areal overlap,
-    the transit coefficient collapses and the effect disappears.</p>
+    <p class="src">Variation explained is the deviance explained, the count-model version of
+    R&sup2;. 0.73 means the four factors account for 73&nbsp;percent of the tract-to-tract variation in
+    licence counts, leaving 27&nbsp;percent to everything not measured here.</p>
+    <div class="table-scroll">
+      <table class="tbl">
+        <thead><tr><th scope="col">All four together</th><th scope="col">p</th>
+          <th scope="col">Reading</th></tr></thead>
+        <tbody>
+          <tr class="win"><td>Population density</td><td>&lt;0.001</td>
+            <td>twice the density, about 59% more records</td></tr>
+          <tr><td>Transit service</td><td>0.0004</td>
+            <td>twice the departures, about 42% more records</td></tr>
+          <tr><td>Commercial zoning</td><td>0.037</td>
+            <td>10 more points zoned, about 28% more records</td></tr>
+          <tr><td>Household income</td><td>0.25</td><td>no detectable effect</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="src">p is the probability of seeing an effect this large if the factor truly had
+    none. These p-values allow for neighbouring tracts being alike by grouping the tracts into the
+    City&rsquo;s 22&nbsp;local areas.</p>
+    <p>An earlier version of this page reported transit as adding nothing detectable. That came
+    from a model that divided licences, population and departures all by tract area and capped
+    each input at a fixed ceiling. Because census tracts hold similar populations, dividing by area
+    builds a correlation into the data before any real effect is measured. Modelling the counts
+    directly, with the inputs uncapped, transit carries signal of its own. It still shares much of
+    it with zoning, which the robustness checks below show.</p>
 
     </details>
     <details class="fold" data-level="standard" data-layer="vac_rate">
-      <summary><span class="f-h">What predicts whether shops survive</span><span class="f-s">The same four inputs explain only 13&nbsp;percent of vacancy</span></summary>
+      <summary><span class="f-h">What predicts whether shops survive</span><span class="f-s">None of the same four inputs is a significant predictor of vacancy</span></summary>
     <p>Knowing where shops cluster is not the same as knowing where they last. The same survey
     records which units sit empty. In 2021, 1,081&nbsp;of those 8,169&nbsp;units were vacant, which is
     13.2&nbsp;percent of Vancouver's shopfronts.</p>
     <p>I ran the same four inputs against vacancy instead of presence. A vacancy rate is a
     proportion rather than a continuous measure, and a 26&nbsp;percent rate from 38&nbsp;units is far less
-    certain than the same rate from 400, so I fitted it as a <button type="button" class="gl" data-def="A regression for proportions. It weights each tract by how many units were surveyed, so a rate from 400&nbsp;units counts for more than one from 38.">binomial model</button> weighted by the number
-    of units surveyed.</p>
+    certain than the same rate from 400, so I fitted it as a <button type="button" class="gl" data-def="A regression for proportions that weights each tract by how many units were surveyed and allows for units on one street emptying together, rather than treating every unit as an independent coin flip.">beta-binomial model</button> weighted by the
+    number of units surveyed.</p>
+    <p>The beta-binomial matters here. A plain binomial model treats every surveyed unit as an
+    independent coin flip. Units on one street are not independent: a block that loses its anchor
+    tenant empties together. Fitted as a plain binomial, the vacancy data varies 3.1&nbsp;times more
+    than that model assumes, which makes its p-values far too small. An earlier version of this
+    page used it.</p>
     <div class="table-scroll">
       <table class="tbl">
-        <thead><tr><th scope="col">Same four inputs</th><th scope="col">Variation explained</th></tr></thead>
+        <thead><tr><th scope="col">Same four inputs</th><th scope="col">Rank correlation, predicted against actual</th></tr></thead>
         <tbody>
-          <tr><td>Predicting where shops are</td><td>0.71</td></tr>
-          <tr class="win"><td>Predicting whether they stay open</td><td>0.13</td></tr>
+          <tr><td>Predicting where shops are</td><td>0.84</td></tr>
+          <tr class="win"><td>Predicting whether they sit empty</td><td>0.24</td></tr>
         </tbody>
       </table>
     </div>
-    <p>Location explains more than five times as much about where shops open as about whether they
-    last. That gap is the main finding.</p>
-    <p>It also means 87&nbsp;percent of the variation in vacancy is unexplained by these four variables.
-    Rent, lease terms, how long the operator has been trading and what else is on the street are
-    all absent from this data, and they are the most likely home for most of that unexplained
-    87&nbsp;percent. The remainder is not noise, though, and what sits inside it was not what I
-    expected.</p>
+    <p>The two models measure different things, so I compare them on one scale both share: how
+    well each model&rsquo;s predictions rank the tracts against what actually happened. Location ranks
+    tracts closely for where shops are and weakly for which ones sit empty. That gap is the main
+    finding.</p>
+    <p>Rent, lease terms, how long the operator has been trading and what else is on the street are
+    all absent from this data, and they are the most likely home for most of what the vacancy
+    model misses.</p>
 
     </details>
     <details class="fold" data-level="standard" data-layer="median_hh_income">
-      <summary><span class="f-h">Income: no effect on presence, the strongest effect on vacancy</span><span class="f-s">Weakest input for presence at p&nbsp;0.10, strongest for vacancy at p below 0.0001</span></summary>
-    <p>Income contributed almost nothing to predicting where storefronts are. It sits at p&nbsp;0.10 in
-    that model and improves the fit by 0.004. Against vacancy it is the strongest term in the
-    model, at p below 0.0001, and on its own it explains 10&nbsp;percent of the variation in which
-    storefronts sit empty.</p>
+      <summary><span class="f-h">Income and vacancy: a link that comes from two neighbourhoods</span><span class="f-s">Income looks like it predicts vacancy until Strathcona is set aside</span></summary>
+    <p>Income contributed nothing detectable to predicting where storefronts are, at p&nbsp;0.25.
+    Against vacancy, none of the four factors reaches significance once the model allows for units
+    on one street emptying together.</p>
     <div class="table-scroll">
       <table class="tbl">
-        <thead><tr><th scope="col">Predicting vacancy</th><th scope="col">Coefficient</th>
+        <thead><tr><th scope="col">Predicting vacancy, all four together</th>
           <th scope="col">p</th><th scope="col">Reading</th></tr></thead>
         <tbody>
-          <tr class="win"><td>Household income</td><td>&minus;0.0114</td><td>&lt;0.0001</td>
-            <td>higher income, less vacancy</td></tr>
-          <tr><td>Population density</td><td>&minus;0.0034</td><td>0.034</td>
-            <td>denser, slightly less vacancy</td></tr>
-          <tr><td>Transit service</td><td>+0.0049</td><td>0.039</td>
-            <td>more service, slightly more vacancy</td></tr>
-          <tr><td>Commercial zoning</td><td>&minus;0.0019</td><td>0.32</td>
-            <td>no detectable effect</td></tr>
+          <tr><td>Household income</td><td>0.074</td><td>not significant</td></tr>
+          <tr><td>Transit service</td><td>0.075</td><td>not significant</td></tr>
+          <tr><td>Population density</td><td>0.12</td><td>not significant</td></tr>
+          <tr><td>Commercial zoning</td><td>0.62</td><td>no detectable effect</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="src">p is the probability of seeing an effect this large if the variable truly had no
-    effect. Below 0.05 is conventionally treated as a real effect; 0.32 and 0.38 mean no detectable
-    effect at this sample size.</p>
-    <p>Grouped into quartiles, the poorest quartile of surveyed tracts runs 15.8&nbsp;percent vacant
-    (CI&nbsp;14.2 to 17.6) against 10.9&nbsp;percent (CI&nbsp;9.6 to 12.4) in the richest. That is a gap of about
-    five points, and the two intervals do not overlap.</p>
-    <p>Notice what swapped places between the two tables. Commercial zoning is the best predictor
-    of where a shop opens and tells you nothing about whether it stays open. Income is the reverse.
-    Zoning decides where retail is possible; it has no bearing on whether it works.</p>
-    <p>Dunbar is the clearest exception. It is one of the two highest-income neighbourhoods in the
-    city, at about $122,000, and runs 20.3&nbsp;percent vacant (CI&nbsp;14.5 to 27.6). By this model it
-    should be among the safest retail streets in Vancouver and it is among the emptiest. Whatever
-    is happening there is not captured by any of these four variables.</p>
+    <p class="src">p is the probability of seeing an effect this large if the factor truly had
+    none. Below 0.05 is conventionally treated as a real effect.</p>
+    <p>Pooled into income quartiles, the poorest quartile of surveyed tracts runs 15.8&nbsp;percent
+    vacant (CI&nbsp;14.2 to 17.6) against 10.9&nbsp;percent (CI&nbsp;9.6 to 12.4) in the richest. That gap is
+    real in the counts, but it is not an income effect. Six of the 21&nbsp;tracts in the poorest
+    quartile are in Downtown or Strathcona, and their large, emptier corridors dominate the pooled
+    figure. Set those two neighbourhoods aside and the quartiles run 10.6, 12.3, 15.2 and
+    10.6&nbsp;percent, poorest to richest.</p>
+    <p>The same thing shows in the model. On its own, income is significant against vacancy at
+    p&nbsp;0.021. Leave out Strathcona&rsquo;s four surveyed tracts and it falls to p&nbsp;0.46. I also ran
+    the full model 20&nbsp;times, leaving out one neighbourhood each time. Dropping Strathcona shrinks
+    the income effect by two-thirds. Dropping Downtown shrinks it by about a fifth, to p&nbsp;0.25.
+    Dropping any one of four other neighbourhoods tips it just under p&nbsp;0.05. A result that moves
+    that much depending on which neighbourhood is left out is too fragile to act on.</p>
+    <p>Dunbar is a reminder that income alone does not keep storefronts full. It is one of the two
+    highest-income neighbourhoods in the city, at about $122,000, and runs 20.3&nbsp;percent vacant
+    (CI&nbsp;14.5 to 27.6). Whatever is happening there is not captured by any of these four
+    variables.</p>
 
     </details>
     <details class="fold" data-level="standard" data-layer="median_hh_income">
@@ -943,61 +841,68 @@ footer p{margin:0}
 
     </details>
     <details class="fold" data-level="full" data-layer="biz_density">
-      <summary><span class="f-h">Checking for spatial dependence</span><span class="f-s">Do neighbouring tracts bias the result? Checked, and the ranking holds</span></summary>
-    <p>Neighbouring census tracts are not independent observations, which makes ordinary least
-    squares understate the uncertainty. <button type="button" class="gl" data-def="A measure of whether nearby places have similar values. Above zero means clustering, which inflates confidence in an ordinary regression.">Moran's I</button> on the residuals came back at 0.125 with p&nbsp;0.014,
-    confirming the residuals are spatially clustered, so I refitted the model two further ways that
-    account for it.</p>
+      <summary><span class="f-h">Checking for spatial dependence and robustness</span><span class="f-s">Density holds in every check; zoning and transit each fail one</span></summary>
+    <p>Neighbouring census tracts are not independent observations, which makes a standard
+    regression overstate its confidence. <button type="button" class="gl" data-def="A measure of whether nearby places have similar values. Above zero means clustering, which inflates confidence in an ordinary regression.">Moran's I</button> on the presence model&rsquo;s residuals came
+    back at 0.118 with p&nbsp;0.015, so the residuals are spatially clustered. Every presence p-value
+    on this page therefore groups tracts by the City&rsquo;s 22&nbsp;local areas, which allows for
+    neighbours being alike. The vacancy model&rsquo;s residuals show no clustering, at 0.012 with
+    p&nbsp;0.37.</p>
+    <p>I then refitted the presence model two further ways, each designed to break one of the
+    findings if it is fragile.</p>
     <div class="table-scroll">
       <table class="tbl">
-        <thead><tr><th scope="col"></th><th scope="col">OLS</th><th scope="col">Spatial lag</th>
-          <th scope="col">Spatial error</th></tr></thead>
+        <thead><tr><th scope="col"></th><th scope="col">Main model</th><th scope="col">Stops instead of departures</th>
+          <th scope="col">Without Downtown</th></tr></thead>
         <tbody>
-          <tr><td>Commercial zoning</td><td>p&nbsp;&lt;0.001</td><td>p&nbsp;&lt;0.001</td><td>p&nbsp;&lt;0.001</td></tr>
-          <tr><td>Density</td><td>p&nbsp;&lt;0.001</td><td>p&nbsp;&lt;0.001</td><td>p&nbsp;&lt;0.001</td></tr>
-          <tr><td>Income</td><td>p&nbsp;0.10</td><td>p&nbsp;0.10</td><td>p&nbsp;0.05</td></tr>
-          <tr><td>Transit</td><td>p&nbsp;0.38</td><td>p&nbsp;0.42</td><td>p&nbsp;0.19</td></tr>
-          <tr><td>Model fit</td><td>0.710</td><td>0.716</td><td>0.709</td></tr>
+          <tr><td>Population density</td><td>p&nbsp;&lt;0.001</td><td>p&nbsp;&lt;0.001</td><td>p&nbsp;&lt;0.001</td></tr>
+          <tr><td>Transit</td><td>p&nbsp;0.0004</td><td>p&nbsp;0.11</td><td>p&nbsp;0.062</td></tr>
+          <tr><td>Commercial zoning</td><td>p&nbsp;0.037</td><td>p&nbsp;0.018</td><td>p&nbsp;0.14</td></tr>
+          <tr><td>Income</td><td>p&nbsp;0.25</td><td>p&nbsp;0.084</td><td>p&nbsp;0.19</td></tr>
         </tbody>
       </table>
     </div>
-    <p>Zoning and density hold in all three specifications and transit fails in all three. Income
-    is the only term that moves, reaching the edge of significance under the spatial error model.
-    The defensible statement is that income is never a positive predictor of licence density,
-    and depending on the specification it is either null or weakly negative.</p>
+    <p>Density holds in all three. Transit fails when measured by stop counts rather than
+    departures, and zoning fails without Downtown, where most of the city&rsquo;s large commercial
+    districts sit. That is what two factors sharing the same streets looks like: each can stand in
+    for the other, so removing a slice of the data can tip the balance either way. Income is never
+    significant.</p>
 
     <figure>
       <div id="scatter"></div>
       <span id="scatter-read" role="status"></span>
-      <figcaption>Each mark is one census tract. Storefront density runs on a log scale because it
-      spans one per square kilometre to over a thousand. Tracts far from the trend are where the
-      model is failing, which is what the next section is about.</figcaption>
+      <figcaption>Each mark is one census tract, plotted by the descriptive zoning and density
+      index against its licence density. Licence density runs on a log scale because it spans one
+      per square kilometre to over a thousand. The index is not the model, but tracts far above the
+      trend here are mostly the same shopping streets the model underestimates, which is what the
+      next section is about.</figcaption>
     </figure>
 
     </details>
     <details class="fold" data-level="standard" data-layer="ratio">
-      <summary><span class="f-h">Where the model fails, and what that tells you</span><span class="f-s">Only 25&nbsp;of 127&nbsp;tracts land near their fitted value; the rest are the interesting ones</span></summary>
-    <p>A fit of 0.71 leaves roughly a third of the variation unexplained, and that third is not
-    spread evenly. Only 25&nbsp;of the 127&nbsp;tracts land within 20&nbsp;percent of their fitted licence
-    density. Twenty-three carry at least twice what the model expects and eighteen carry less than
-    half.</p>
+      <summary><span class="f-h">Where the model fails, and what that tells you</span><span class="f-s">Only 29&nbsp;of 127&nbsp;tracts land near their fitted value; the rest are the interesting ones</span></summary>
+    <p>A fit of 0.73 leaves about a quarter of the variation unexplained, and that quarter is not
+    spread evenly. Only 29&nbsp;of the 127&nbsp;tracts land within 20&nbsp;percent of their fitted licence
+    density. Eight carry at least twice what the model expects and thirty-nine carry less than
+    half. Most of the shortfalls are quiet residential tracts holding one or two licence records,
+    where a small count against even a modest prediction makes a large ratio.</p>
     <p>The tracts that most exceed prediction are Vancouver's established shopping streets.</p>
     <div class="table-scroll">
       <table class="tbl">
         <thead><tr><th scope="col">Tract</th><th scope="col">Observed records/km&sup2;</th>
           <th scope="col">Predicted</th><th scope="col">Ratio</th></tr></thead>
         <tbody>
-          <tr class="win"><td>Mount Pleasant &middot; W Broadway</td><td>226</td><td>37</td><td>6.0&times;</td></tr>
-          <tr><td>Grandview-Woodland &middot; Commercial Drive</td><td>195</td><td>40</td><td>4.8&times;</td></tr>
-          <tr><td>Riley Park &middot; Main St</td><td>104</td><td>22</td><td>4.5&times;</td></tr>
-          <tr><td>Fairview &middot; W Broadway</td><td>254</td><td>68</td><td>3.7&times;</td></tr>
-          <tr><td>Kitsilano &middot; W 4th Ave</td><td>175</td><td>48</td><td>3.6&times;</td></tr>
+          <tr class="win"><td>Mount Pleasant &middot; W Broadway</td><td>226</td><td>38</td><td>5.9&times;</td></tr>
+          <tr><td>Grandview-Woodland &middot; Commercial Drive</td><td>195</td><td>53</td><td>3.6&times;</td></tr>
+          <tr><td>Kitsilano &middot; W 4th Ave</td><td>175</td><td>52</td><td>3.3&times;</td></tr>
+          <tr><td>Riley Park &middot; Main St</td><td>104</td><td>35</td><td>2.9&times;</td></tr>
+          <tr><td>Downtown &middot; Mainland St</td><td>604</td><td>234</td><td>2.6&times;</td></tr>
         </tbody>
       </table>
     </div>
-    <p>These tracts have less commercial zoning than the city average, 10.3&nbsp;percent against 12.9,
-    and lower population density, 7,500 people per square kilometre against 9,300. They beat the
-    model while scoring below average on the inputs that drive it.</p>
+    <p>These tracts carry about the city&rsquo;s average share of commercial zoning, 13.3 against
+    12.9&nbsp;percent, and lower population density, 8,400 people per square kilometre against 9,300.
+    They beat the model without scoring high on the inputs that drive it.</p>
     <p>The explanation is geometric. Every variable in this model is areal: a share of a tract, or
     a count per square kilometre. Retail does not spread evenly across an area, it runs along
     streets. Commercial Drive is
@@ -1015,34 +920,35 @@ footer p{margin:0}
 
     </details>
     <details class="fold" data-level="full">
-      <summary><span class="f-h">Does the result depend on how the tracts are drawn?</span><span class="f-s">Does the result survive different tract boundaries? Yes, zoning leads at every scale</span></summary>
+      <summary><span class="f-h">Does the result depend on how the tracts are drawn?</span><span class="f-s">Density and zoning survive redrawn boundaries; transit weakens as zones get larger</span></summary>
     <p>Census tracts are drawn to hold similar populations, which makes them an awkward unit for
     studying density. This is the <button type="button" class="gl" data-def="The result of an area-based analysis can change if you redraw the boundaries or change their size. Testing both is how you show the finding is not an artefact of the map.">modifiable areal unit problem</button>, and it has two parts: the answer
     can change with the scale of the units, and it can change with where their boundaries fall. I
     tested both.</p>
     <p>On scale, I refitted the model on the City's 22 local areas instead of 127&nbsp;tracts. The fit
-    rose from 0.71 to 0.85. That is the expected aggregation effect and it is worth stating
+    rose from 0.73 to 0.88. That is the expected aggregation effect and it is worth stating
     plainly: the headline number depends on the scale of the units, and a coarser map would have
     let me claim more.</p>
     <p>On boundaries, I generated 200 random contiguous re-aggregations of the tracts at three
-    resolutions and refitted each one.</p>
-    <div class="table-scroll">
+    resolutions and refitted each one. The table shows how often each factor stayed significant.</p>
+    <div class="table-scroll wide" tabindex="0" aria-label="Scrollable boundary test results">
       <table class="tbl">
-        <thead><tr><th scope="col">Random re-aggregation</th><th scope="col">Median R&sup2;</th>
-          <th scope="col">5th to 95th</th><th scope="col">Income significant</th></tr></thead>
+        <thead><tr><th scope="col">Random re-aggregation</th><th scope="col">Median fit</th>
+          <th scope="col">5th to 95th</th><th scope="col">Density</th><th scope="col">Zoning</th>
+          <th scope="col">Transit</th><th scope="col">Income</th></tr></thead>
         <tbody>
-          <tr><td>90 zones</td><td>0.72</td><td>0.68 to 0.76</td><td>12% of runs</td></tr>
-          <tr><td>60 zones</td><td>0.75</td><td>0.69 to 0.81</td><td>9% of runs</td></tr>
-          <tr><td>40 zones</td><td>0.80</td><td>0.70 to 0.86</td><td>4% of runs</td></tr>
+          <tr><td>90 zones</td><td>0.75</td><td>0.69 to 0.80</td><td>100%</td><td>100%</td><td>89%</td><td>4%</td></tr>
+          <tr><td>60 zones</td><td>0.77</td><td>0.70 to 0.83</td><td>98%</td><td>99%</td><td>50%</td><td>6%</td></tr>
+          <tr><td>40 zones</td><td>0.80</td><td>0.70 to 0.88</td><td>88%</td><td>84%</td><td>40%</td><td>4%</td></tr>
         </tbody>
       </table>
     </div>
-    <p>The fit climbs as the units get coarser, as it must. The ranking of the inputs does not
-    change: zoning leads at every resolution. Income is the term that wobbles, clearing p&nbsp;0.05 in
-    4 to 12&nbsp;percent of random zonings. At the finest resolution that is above the 5&nbsp;percent you
-    would expect by chance, so I will not call it an artefact. The fair reading is that income is a
-    weak effect on presence, sometimes detectable and never large, which is a much weaker claim
-    than the one it supports about vacancy.</p>
+    <p>The fit climbs as the units get coarser, as it must. Density and zoning stay significant in
+    most runs at every resolution. Transit holds at 90&nbsp;zones but drops to about half the runs or
+    fewer as zones get larger, which fits it sharing its signal with zoning. Income clears
+    p&nbsp;0.05 in 4 to 6&nbsp;percent of runs, about the rate you would expect by chance alone. The
+    script that runs this test, <code>maup_reaggregation.py</code>, is in the repository with a fixed
+    random seed.</p>
 
     </details>
     <details class="fold" data-level="standard">
@@ -1053,16 +959,16 @@ footer p{margin:0}
         least 20 surveyed units rather than all 127.</li>
       <li><strong>Single-tract vacancy rates are noisy.</strong> The median tract carries a 95&nbsp;percent interval of plus or minus 7&nbsp;points. Select any tract and the panel shows its
         interval next to the rate. Trust the grouped figures over individual comparisons.</li>
-      <li><strong>A null result here rules out moderate effects, not every effect.</strong> With 82&nbsp;tracts this design can detect a correlation of about 0.31 or stronger. Commercial zoning
-        fell below that against vacancy, so the correct statement is that it is not a strong
-        predictor of vacancy, not that it is irrelevant.</li>
+      <li><strong>A null result here rules out moderate effects, not every effect.</strong> With 82&nbsp;tracts this design can detect a correlation of about 0.31 or stronger. None of the four
+        factors reached significance against vacancy, so the correct statement is that none is a
+        strong predictor of vacancy, not that they are irrelevant.</li>
       <li><strong>The zoning measure is areal, not parcel-level.</strong> I rasterised the city's
         commercial district polygons to 50 metre cells and summed them into tracts, which holds
         total zoned area accurate to about half a percent but carries more error near tract
         boundaries. An earlier version assigned each zoning polygon to the tract containing its
         centroid, which placed a 1.28&nbsp;km&sup2; downtown district inside a 0.86&nbsp;km&sup2; tract and
         left several downtown tracts reading zero percent commercial. The figures here are the
-        corrected ones, and that correction is what removed transit from the model.</li>
+        corrected ones.</li>
       <li><strong><button type="button" class="gl" data-def="Comprehensive Development districts: site-specific Vancouver zones written one at a time, each with its own permitted uses.">CD-1</button> districts are excluded.</strong> Vancouver has over 900 site-specific
         comprehensive development zones, and establishing whether each permits retail means reading
         its own bylaw. Excluding them is a defensible choice rather than a fact about the city, and
@@ -1071,14 +977,16 @@ footer p{margin:0}
         with downtown and hospitality hit hardest. A 2019 or 2024 cut could look different.</li>
       <li><strong>The transit data is newer than everything else.</strong> Census and survey are
         2021 while the <button type="button" class="gl" data-def="General Transit Feed Specification, the open format transit agencies publish timetables in.">GTFS</button> feed is 2026, because no 2021 TransLink feed is publicly archived.
-        Rerunning with stop density instead of departure frequency, which barely changes year to
-        year, gives the same answer. The two measures correlate at 0.91.</li>
+        Stop density, which barely changes year to year, correlates with departure frequency at
+        0.91. Swapped into the model, it gives a weaker transit result, at p&nbsp;0.11, so the
+        transit finding depends partly on which measure is used.</li>
       <li><strong>Part of the density relationship is mechanical.</strong> Denser built form means
         more ground-floor units, so some of the correlation is structural rather than behavioural.</li>
       <li><strong>Income is measured where people sleep.</strong> Downtown's daytime population
         spends money that resident income never captures.</li>
-      <li><strong>The input scales cap at 100.</strong> Twenty tracts reach 100 on density and
-        eight on transit, so the top of each range is compressed.</li>
+      <li><strong>The index caps at 100.</strong> The zoning and density index on the map scores
+        each input against a fixed ceiling. Twenty tracts reach 100 on density, so the top of that
+        range is compressed. The models use the uncapped values.</li>
       <li><strong>2021 is the most recent census.</strong> The 2026 counts release on 10 February
         2027 and income on 14 July 2027.</li>
     </ul>
@@ -1139,7 +1047,7 @@ footer p{margin:0}
       neighbourhood boundaries. Street labels describe the main commercial street in each tract and are
       there to orient the reader. The City geocodes storefronts to parcel centroids, so different
       addresses can share coordinates.</p>
-      <p><strong>Licensed businesses.</strong> Consumer-facing business licence records from the City's
+      <p><strong>Shop licences.</strong> Consumer-facing business licence records from the City's
       2013 to 2024 licence dataset, filtered to the 2021 issue year and to storefront categories: food
       and drink, retail, personal care and bank branches. Health services are excluded, because a
       physiotherapy clinic is not a shop in the sense this piece means. Licence counts cover the whole
@@ -1172,12 +1080,13 @@ footer p{margin:0}
       <summary><span class="f-h">Reproducing it</span><span class="f-s">Two scripts rebuild the data and re-derive every figure on this page</span></summary>
     <p class="src">
       <code>build.py --check</code> lists every source file and where to download it, then
-      <code>build.py</code> runs the seven stages offline. <code>2026-11-30-verify-published-figures.py</code>
-      re-derives every number in this page from the tract file and fails on any mismatch. Score =
+      <code>build.py</code> runs the seven stages offline. <code>models.py</code> defines the two
+      models once, <code>maup_reaggregation.py</code> runs the boundary test, and
+      <code>verify_published_figures.py</code> re-derives every number in this page from the tract
+      file and fails on any mismatch. The map index is descriptive, not the model. Score =
       (density &times; 0.5) + (commercial zoning &times; 0.5), each against a fixed reference of 15,000
       people per square kilometre and 50&nbsp;percent of tract area zoned commercial, capped at 100. Fixed
-      references rather than min and max, so scores stay comparable if other cities are added. Transit
-      was in this score until the zoning measurement was corrected.
+      references rather than min and max, so scores stay comparable if other cities are added.
     </p>
 
     </details>
@@ -1191,11 +1100,12 @@ footer p{margin:0}
     reproduce every rate shown; <code>surveyed</code> is the 20-unit display flag.</p>
 
     <details class="fold" data-level="standard">
-      <summary><span class="f-h">Glossary</span><span class="f-s">Eight terms used in this report</span></summary>
+      <summary><span class="f-h">Glossary</span><span class="f-s">Nine terms used in this report</span></summary>
     <dl class="glossary">
       <div><dt>census tract</dt><dd>A small, stable statistical area used by Statistics Canada, usually 2,500 to 8,000 people. Vancouver has 127&nbsp;of them.</dd></div>
-      <div><dt>R&sup2;</dt><dd>The share of variation a model accounts for. 0.71 means the inputs explain 71% of why some tracts have more shops than others.</dd></div>
-      <div><dt>binomial model</dt><dd>A regression for proportions. It weights each tract by how many units were surveyed, so a rate from 400&nbsp;units counts for more than one from 38.</dd></div>
+      <div><dt>negative binomial model</dt><dd>A regression for counts. It allows the counts to vary more than a simple Poisson model would, and it adjusts for tract size directly, so bigger tracts are not mistaken for busier ones.</dd></div>
+      <div><dt>deviance explained</dt><dd>The count-model version of R&sup2;: the share of the gap between a model with no inputs and a perfect fit that the inputs close. 0.73 means the four factors account for 73% of the tract-to-tract variation in licence counts.</dd></div>
+      <div><dt>beta-binomial model</dt><dd>A regression for proportions that weights each tract by how many units were surveyed and allows for units on one street emptying together, rather than treating every unit as an independent coin flip.</dd></div>
       <div><dt>Moran's I</dt><dd>A measure of whether nearby places have similar values. Above zero means clustering, which inflates confidence in an ordinary regression.</dd></div>
       <div><dt>modifiable areal unit problem</dt><dd>The result of an area-based analysis can change if you redraw the boundaries or change their size. Testing both is how you show the finding is not an artefact of the map.</dd></div>
       <div><dt>Wilson</dt><dd>A method for putting a confidence interval around a proportion that stays sensible when counts are small or rates near zero.</dd></div>
@@ -1248,8 +1158,10 @@ const ANNOTATIONS = __ANNOTATIONS__;
 /* ---------- palettes ----------
    Colour says which question a variable answers, not which variable it is.
      terracotta  explains where retail IS      (predicted, actual, zoning, density)
-     slate       explains whether it SURVIVES  (vacancy, income)
-     olive       explains neither              (transit)
+     slate       explains whether it SURVIVES  (vacancy)
+     olive       explains neither              (income)
+     Transit moved to terracotta and income to olive when the corrected models
+     showed transit predicts presence and income predicts neither.
      diverging   where the model is WRONG      (residual)
    Only one ramp is on screen at a time, so the families never have to be told
    apart. Each is monotonic in CIELAB lightness and stays ordered under
@@ -1291,11 +1203,11 @@ const METRICS={
     short:'Density'},
   median_hh_income:{label:'Household income',
     unit:'median household income, 2020 \u00b7 2021 Census',
-    breaks:[60000,75000,90000,105000,125000],colors:SLATE,format:money,tick:shortNum,
+    breaks:[60000,75000,90000,105000,125000],colors:OLIVE,format:money,tick:shortNum,
     short:'Income'},
   transit_density:{label:'Transit service',
     unit:'scheduled weekly departures per km\u00b2 \u00b7 2026 feed',
-    breaks:[5000,10000,17500,30000,50000],colors:OLIVE,format:v=>n0(v)+' / km\u00b2',tick:shortNum,
+    breaks:[5000,10000,17500,30000,50000],colors:TERRA,format:v=>n0(v)+' / km\u00b2',tick:shortNum,
     short:'Transit'}
 };
 
@@ -1365,7 +1277,7 @@ for(const [name,lon,lat] of PLACES){
   el.textContent=name;
   byId('map-places').append(el);
 }
-var notesReady=false;
+var notesReady=false, tourReady=false, tourOff=false;
 function scaleText(){
   const r=svg.getBoundingClientRect();
   if(!r.width||!r.height)return;
@@ -1511,6 +1423,7 @@ function setMetric(key,push){
   metricButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.metric===key)));
   renderMap(); renderLegend(); renderDetail(); renderNotes();
   if(push!==false)writeHash();
+  if(tourReady)syncTour(key);
 }
 metricButtons.forEach(b=>b.addEventListener('click',()=>setMetric(b.dataset.metric)));
 
@@ -1526,7 +1439,7 @@ function renderNotes(){
   notesLayer.replaceChildren();
   const set=ANNOTATIONS[metric];
   notesLayer.hidden=!notesOn||!set;
-  if(!notesOn||!set)return;
+  if(!notesOn||!set){declutterPlaces([],1);return;}
   const box=svg.getBoundingClientRect();
   if(!box.width||!box.height)return;
   // viewBox units per rendered pixel, so type and spacing hold their real size
@@ -1535,6 +1448,7 @@ function renderNotes(){
   const pad=10*k, gap=15*k;
   const minX=view.x+pad, maxX=view.x+view.w-pad;
   const minY=view.y+pad, maxY=view.y+view.h-pad;
+  const placed=[];   // label boxes already drawn on this layer
 
   for(const a of set){
     const [x,y]=projected([a.lon,a.lat]);
@@ -1566,6 +1480,17 @@ function renderNotes(){
       t1.setAttribute('x',tx); t1.setAttribute('y',ty);
       t2.setAttribute('x',tx); t2.setAttribute('y',ty+gap);
     }
+    // Two notes on one layer must not overprint. If this one lands on an earlier
+    // one, move it clear, downward unless that would leave the frame.
+    let nb=noteBox(t1,t2);
+    for(const p of placed){
+      if(!overlaps(nb,p,2*k))continue;
+      const down=p.y+p.h+4*k-nb.y, up=p.y-4*k-(nb.y+nb.h);
+      const dy=(nb.y+nb.h+down<=maxY)?down:up;
+      ty+=dy; t1.setAttribute('y',ty); t2.setAttribute('y',ty+gap);
+      nb=noteBox(t1,t2);
+    }
+    placed.push(nb);
 
     // Leader line drawn last, to wherever the label actually ended up.
     const elbow=tx+(growRight?-1:1)*view.w*0.032;
@@ -1575,6 +1500,26 @@ function renderNotes(){
     notesLayer.prepend(svgEl('path',{d,class:'note-line'}));
     notesLayer.prepend(svgEl('path',{d,class:'note-halo'}));
   }
+  declutterPlaces(placed,k);
+}
+function noteBox(t1,t2){
+  const r1=t1.getBBox(), r2=t2.getBBox();
+  const x=Math.min(r1.x,r2.x), y=Math.min(r1.y,r2.y);
+  return {x,y,w:Math.max(r1.x+r1.width,r2.x+r2.width)-x,h:Math.max(r1.y+r1.height,r2.y+r2.height)-y};
+}
+function overlaps(a,b,m){
+  return a.x<b.x+b.w+m && b.x<a.x+a.w+m && a.y<b.y+b.h+m && b.y<a.y+a.h+m;
+}
+/* A note carries a figure; a neighbourhood label only orients. Where the two
+   collide, the neighbourhood label steps aside for that view, and comes back as
+   soon as the note moves, the layer changes or notes are switched off. */
+function declutterPlaces(boxes,k){
+  document.querySelectorAll('#map-places text').forEach(el=>{
+    el.classList.remove('occluded');
+    if(!boxes.length)return;
+    const r=el.getBBox(), b={x:r.x,y:r.y,w:r.width,h:r.height};
+    if(boxes.some(n=>overlaps(b,n,3*k)))el.classList.add('occluded');
+  });
 }
 byId('toggle-notes').addEventListener('click',()=>{
   notesOn=!notesOn;
@@ -1764,27 +1709,9 @@ addEventListener('hashchange',readHash);
    section scrolls into view the pinned map switches to the layer that section is
    about, which is the whole point of pinning it. */
 const FOLDS=[...document.querySelectorAll('.fold')];
-const LEVELS={brief:[],standard:['standard'],full:['standard','full']};
-const READ_NOTE={brief:'What I found and what to do with it.',
-                 standard:'The analysis behind each finding.',
-                 full:'Every table, robustness check and limitation.'};
-// A real estimate from the words actually on screen, rather than a promised number.
-function readingTime(){
-  const words=['#analysis','#methods'].reduce((n,sel)=>{
-    const el=document.querySelector(sel);
-    return n+(el?el.innerText.trim().split(/\s+/).length:0);},0);
-  return Math.max(1,Math.round(words/230));
-}
-function setReading(level,focus){
-  FOLDS.forEach(f=>{ f.open=LEVELS[level].includes(f.dataset.level); });
-  document.querySelectorAll('.readbar [data-read]').forEach(b=>
-    b.setAttribute('aria-pressed',String(b.dataset.read===level)));
-  byId('readNote').textContent=READ_NOTE[level]+' About '+readingTime()+' minutes.';
-  try{ localStorage.setItem('readingLevel',level); }catch(e){}
-  if(focus)buildToc();
-}
-document.querySelectorAll('.readbar [data-read]').forEach(b=>
-  b.addEventListener('click',()=>setReading(b.dataset.read,true)));
+// Layers by scroll, not by mode: findings are always open, and every evidence
+// section starts folded under its own heading for the reader who wants it.
+FOLDS.forEach(f=>{ f.open=false; });
 
 const tocList=document.querySelector('#toc ol');
 let tocLinks=[];
@@ -1830,9 +1757,6 @@ function startSpy(){
 let followMap=matchMedia('(min-width:1101px)').matches;
 startSpy();
 
-try{ const saved=localStorage.getItem('readingLevel');
-     setReading(saved&&LEVELS[saved]?saved:'standard',true); }
-catch(e){ setReading('standard',true); }
 
 
 
@@ -1844,23 +1768,22 @@ catch(e){ setReading('standard',true); }
   const wrap=byId('guess'); if(!wrap)return;
   const ans=byId('guessAnswer');
   const COPY={
-    zoning:'Correct, and you are in a minority. Commercial zoning alone explains 59 percent of '+
-      'where storefronts are. I weighted household income highest when I built this and it turned '+
-      'out to be the weakest of the four.',
-    density:'Reasonable, and it is the second strongest, explaining 51 percent on its own. But '+
-      'commercial zoning beats it at 59 percent, and zoning keeps its effect once density is in '+
-      'the model.',
-    transit:'This is the one that fooled me too. Transit looks strong until commercial zoning is '+
-      'measured properly, because bus routes and retail zoning follow the same arterials. With '+
-      'zoning in the model, transit lands at p 0.38, meaning no detectable effect.',
-    income:'That was my answer as well, and I weighted it at 45 percent. Against 8,169 real '+
-      'storefronts it was the weakest of the four, at p 0.10. It does predict something, but a '+
-      'different question entirely: whether shops stay open.'
+    zoning:'Close. On its own, commercial zoning accounts for 58 percent of where licence records '+
+      'are, tied with transit. But it loses significance when Downtown is left out. Population '+
+      'density is the one factor that holds in every robustness check.',
+    density:'Yes. On its own it accounts for 53 percent, a little less than zoning or transit. But '+
+      'it is the only factor that stays significant in every robustness check, and in most '+
+      'random redrawings of the tract boundaries.',
+    transit:'Close. On its own, transit accounts for 58 percent, tied with zoning, because the buses '+
+      'run along the same arterials the bylaw zones for retail. But it weakens when measured by '+
+      'stop counts. Population density is the one factor that holds in every robustness check.',
+    income:'That was my answer as well, and I weighted it at 45 percent. It was the weakest of the '+
+      'four. Once density, transit and zoning are known, income adds nothing detectable, at p 0.25.'
   };
   wrap.querySelectorAll('[data-guess]').forEach(b=>b.addEventListener('click',()=>{
     wrap.querySelectorAll('[data-guess]').forEach(o=>{
       o.setAttribute('aria-pressed',String(o===b));
-      o.classList.toggle('right',o.dataset.guess==='zoning');
+      o.classList.toggle('right',o.dataset.guess==='density');
     });
     ans.textContent=COPY[b.dataset.guess];
     ans.hidden=false;
@@ -1908,8 +1831,8 @@ catch(e){ setReading('standard',true); }
 const TOUR=[
  {m:'comm_share',k:'Zoning',t:'Start with commercial zoning',
   b:'The share of each tract in the selected commercial district schedules. On its own this one '+
-    'variable accounts for 59 percent of the variation in licence density, the strongest of the '+
-    'four factors taken one at a time. It is also free to download from the City.'},
+    'variable accounts for 58 percent of the variation in licence records, tied with transit. It '+
+    'is also free to download from the City.'},
  {m:'biz_density',k:'Licence density',t:'See where licence records cluster',
   b:'Qualifying 2021 licence records per square kilometre of tract area, 7,956 of them, covering '+
     'all 127 tracts. Compare this with the zoning map: the two rank-correlate at 0.92.'},
@@ -1921,21 +1844,21 @@ const TOUR=[
  {m:'ratio',k:'Model fit',t:'Compare observed and fitted densities',
   b:'Observed licence density divided by the four-factor model\u2019s fitted value, each plus one so '+
     'the ratio can take a zero. Warm means a tract carries more than the model accounts for; '+
-    'cool means less. Only 25 of 127 tracts land within 20 percent of their fitted value. Select '+
+    'cool means less. Only 29 of 127 tracts land within 20 percent of their fitted value. Select '+
     'the Commercial Drive tract to compare the two directly.'},
  {m:'vac_rate',k:'Vacancy',t:'Read vacancy with the unit count',
   b:'Darker means a higher share of inventoried units recorded vacant in March 2021. The pattern '+
-    'from the earlier maps mostly disappears: the same four factors reach 71 percent of licence '+
-    'density and 13 percent of vacancy. Hatched tracts had no units inventoried; pale tan ones '+
-    'had fewer than 20, too few for a reliable rate.'},
- {m:'median_hh_income',k:'Income',t:'Income tracks vacancy, not presence',
-  b:'My highest-weighted input when I started, at 45 percent, and it came last for licence '+
-    'density at p 0.10. Against vacancy it is the strongest term in the model, below p 0.0001. '+
-    'The poorest quartile of surveyed tracts ran 15.8 percent vacant against 10.9 in the richest.'},
+    'from the earlier maps mostly disappears: none of the four factors is a significant predictor '+
+    'of vacancy. The darkest tracts cluster in Downtown and Strathcona. Hatched tracts had no '+
+    'units inventoried; pale tan ones had fewer than 20, too few for a reliable rate.'},
+ {m:'median_hh_income',k:'Income',t:'Income predicts neither question',
+  b:'My highest-weighted input when I started, at 45 percent. It adds nothing detectable to where '+
+    'shops are, at p 0.25. Against vacancy it looks like a predictor until Strathcona is set '+
+    'aside, and then it is not. Compare this map with vacancy: the patterns do not match.'},
  {m:'score_v2',k:'What it means',t:'Location answers one question well and the other poorly',
-  b:'Zoning and density tell you where a shop can reach residents. Income tells you something '+
-    'about whether it stays. The analysis below has the regressions, the spatial models and the '+
-    'confidence intervals behind each of these claims.'}
+  b:'Density, transit and zoning tell you a lot about where shops are. None of the four factors '+
+    'tells you which ones stay full. The analysis below has the models, the robustness checks and '+
+    'the confidence intervals behind each of these claims.'}
 ];
 let tourAt=0;
 byId('tourDots').innerHTML=TOUR.map((s,i)=>
@@ -1943,10 +1866,10 @@ byId('tourDots').innerHTML=TOUR.map((s,i)=>
 byId('tourDots').addEventListener('click',e=>{
   const b=e.target.closest('button[data-step]'); if(b)showTour(+b.dataset.step);
 });
-function showTour(i,push){
-  tourAt=i;
+function showTour(i,push,keepLayer){
+  tourAt=i; tourOff=false;
   const s=TOUR[i];
-  setMetric(s.m,push!==false);
+  if(!keepLayer)setMetric(s.m,push!==false);
   byId('tourStep').textContent='Step '+(i+1)+' of '+TOUR.length;
   byId('tourTitle').textContent=s.t;
   byId('tourBody').textContent=s.b;
@@ -1955,14 +1878,30 @@ function showTour(i,push){
   [...document.querySelectorAll('#tourDots button')].forEach((d,k)=>
     d.setAttribute('aria-current',String(k===i)));
 }
+/* The walkthrough and the layer tabs describe one map, so they must agree. When
+   the layer changes any other way (a tab, the pinned map following the text, a
+   shared link) the walkthrough moves to that layer's step. A layer with no step
+   says so, and Next picks up where the reader left off. */
+function syncTour(key){
+  if(TOUR[tourAt].m===key&&!tourOff)return;
+  const i=TOUR.findIndex(s=>s.m===key);
+  if(i>=0){ tourOff=false; showTour(i,false,true); return; }
+  tourOff=true;
+  const label=[...metricButtons].find(b=>b.dataset.metric===key)?.textContent||'This';
+  byId('tourStep').textContent='Outside the walkthrough';
+  byId('tourTitle').textContent=label+' layer';
+  byId('tourBody').textContent='This layer is here to check the findings against. '+
+    'Choose a step below, or press Next to carry on from step '+(tourAt+1)+'.';
+  [...document.querySelectorAll('#tourDots button')].forEach(d=>d.setAttribute('aria-current','false'));
+}
+tourReady=true;
 byId('tourBack').addEventListener('click',()=>showTour(Math.max(0,tourAt-1)));
-byId('tourNext').addEventListener('click',()=>showTour(tourAt===TOUR.length-1?0:tourAt+1));
+byId('tourNext').addEventListener('click',()=>{
+  if(tourOff){ tourOff=false; showTour(tourAt); return; }
+  showTour(tourAt===TOUR.length-1?0:tourAt+1);
+});
 
 /* ---------- figures computed from the data ---------- */
-byId('headline').innerHTML='<strong>'+pct(rate(counts.vacant,counts.units))+' recorded vacant'+
-  '</strong> · the City recorded '+n0(counts.vacant)+' of '+n0(counts.units)+' inventoried '+
-  'ground-floor units as vacant along surveyed commercial streets in March\u00a02021 · '+
-  n0(tracts.length)+' census tracts';
 byId('validation-counts').textContent=n0(tracts.length)+' census tracts · '+n0(counts.units)+
   ' inventoried units · '+n0(counts.vacant)+' recorded vacant ('+pct(100*counts.vacant/counts.units)+
   ') · '+n0(counts.displayed)+' tracts with a displayed vacancy rate · '+n0(counts.small)+

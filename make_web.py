@@ -7,8 +7,9 @@ from pathlib import Path
 import geopandas as gpd
 import numpy as np
 import pandas as pd
-import statsmodels.api as sm
 from statsmodels.stats.proportion import proportion_confint
+
+from models import fit_presence, prepare, presence_fitted_density
 
 HERE = Path(__file__).parent
 MIN_SURVEYED_UNITS = 20
@@ -16,26 +17,24 @@ MIN_SURVEYED_UNITS = 20
 # Fixed references, so scores stay comparable across reruns and cities.
 DENSITY_REF, TRANSIT_REF, INCOME_REF, COMM_REF = 15000.0, 40000.0, 120000.0, 50.0
 
-t = gpd.read_file(HERE / "data" / "tracts_v6.gpkg")
-t["comm_share"] = t.comm_share_new
-t["comm_m2"] = t.comm_m2_new
+t = prepare(gpd.read_file(HERE / "data" / "tracts_v6.gpkg"))   # corrected areal zoning
 
 t["s_density"] = (t.density / DENSITY_REF * 100).clip(upper=100)
 t["s_transit"] = (t.transit_density / TRANSIT_REF * 100).clip(upper=100)
 t["s_income"] = (t.median_hh_income / INCOME_REF * 100).clip(upper=100)
 t["s_comm"] = (t.comm_share / COMM_REF * 100).clip(upper=100)
 
-# The score now carries the two terms the corrected model finds significant.
-# Transit is dropped: once commercial zoning is measured by true areal overlap
-# rather than by polygon centroid, transit adds nothing (p 0.38).
+# A descriptive screening index, not the model: the two inputs that are public
+# and simplest to screen on, each against a fixed reference. The model itself is
+# in models.py.
 t["score_v2"] = 0.5 * t.s_density + 0.5 * t.s_comm
 
-# Model residual: how many shops a tract actually has against how many the
-# four-input regression expects. The ratio is what the map shows, because
-# "twice as many shops as predicted" reads where a log residual does not.
-_P = ["s_density", "s_transit", "s_income", "s_comm"]
-_fit = sm.OLS(np.log1p(t.biz_density), sm.add_constant(t[_P])).fit()
-t["fitted"] = np.expm1(_fit.fittedvalues).clip(lower=0)
+# Model residual: how many licence records a tract actually has against how many
+# the presence model (negative binomial, area offset; models.py) expects. The
+# ratio is what the map shows, because "twice as many shops as predicted" reads
+# where a log residual does not.
+_fit = fit_presence(t)
+t["fitted"] = presence_fitted_density(_fit, t)
 t["ratio"] = (t.biz_density + 1) / (t.fitted + 1)
 
 t["surveyed"] = (t.units >= MIN_SURVEYED_UNITS).astype(int)
@@ -108,8 +107,11 @@ def _note(ctuid, dx, dy, title, value):
 
 ANNOTATIONS = {
     "comm_share": [
-        _note("9330049.02", -150, 95, "Johnston St",
-              f"{_tr('9330049.02').comm_share:.0f}% of this tract in selected commercial districts"),
+        # Granville St, the most heavily zoned tract that is a real shopping street.
+        # The one above it, Johnston St on Granville Island, is a measurement
+        # artefact the report itself flags, so it is not used as an example here.
+        _note("9330059.10", -95, -125, "Granville St",
+              f"{_tr('9330059.10').comm_share:.0f}% of this tract in selected commercial districts"),
         _note("9330028.00", 24, 128, "Shaughnessy",
               f"{_tr('9330028.00').comm_share:.1f}% of this tract, almost entirely single-family"),
     ],
@@ -132,7 +134,7 @@ ANNOTATIONS = {
               f"recorded vacant ({_tr('9330053.02').vac_rate:.0f}%)"),
         _note("9330024.00", -150, 54, "Dunbar St",
               f"{int(_tr('9330024.00').vacant)} of {int(_tr('9330024.00').units)} recorded vacant "
-              f"({_tr('9330024.00').vac_rate:.0f}%), despite the city's highest incomes"),
+              f"({_tr('9330024.00').vac_rate:.0f}%), at a ${_tr('9330024.00').median_hh_income:,.0f} median income"),
     ],
 }
 
@@ -203,7 +205,34 @@ SHORTFALL_FACTS = {
     "city_vac": f"{CITY_VAC:.1f}",
 }
 
+# ---- words for the general reader -------------------------------------------
+# The title and the short version are the top layer of the page, written with no
+# jargon for any adult reader. Every number in them is checked by
+# verify_published_figures.py against the data, so edit the words freely but
+# keep the numbers or update the verifier with them.
+TITLE = "Mapping Vancouver’s Shops: What Location Explains and What It Misses"
+SHORT_VERSION = """\
+    <p>I expected household income to decide where Vancouver&rsquo;s shops do well. It turned out
+    to matter least.</p>
+    <p>Shops cluster where many people live, where buses run often, and where the City allows
+    shops. Downtown has about half its land zoned for shops and 506&nbsp;shop licences per square
+    kilometre. Shaughnessy has about 1&nbsp;percent zoned and 7&nbsp;licences. Those three things,
+    together with income, explain about three-quarters of the difference between areas. Income
+    adds nothing once the other three are known.</p>
+    <p>Empty storefronts are harder to explain. In 2021, about 1&nbsp;in&nbsp;8 street-level shop spaces
+    stood empty, and none of the four could predict which ones. Dunbar is one of the two
+    highest-income neighbourhoods in the city, with median household incomes around $122,000.
+    About 1&nbsp;in&nbsp;5 of its storefronts was empty.</p>
+    <p>The emptiest stretches were in Downtown and Strathcona, with about 16&nbsp;empty spaces in
+    every 100. Across the rest of the city it was about 12.</p>
+    <p>What keeps a storefront filled is mostly not on this map. Rent, lease terms and how long a
+    business has been open all matter, and none of them are in this data.</p>
+    <p>All figures are from 2021, a pandemic year. Its vacancy, 13.2&nbsp;percent, is the highest of
+    any year in the City&rsquo;s published storefront data, which runs from 2020 to 2026. In 2026 it
+    was 10.5&nbsp;percent.</p>"""
+
 tpl = (HERE / 'template.html').read_text()
+tpl = tpl.replace("__TITLE__", TITLE).replace("__SHORT_VERSION__", SHORT_VERSION)
 for k, v in SHORTFALL_FACTS.items():
     tpl = tpl.replace("__SF_" + k.upper() + "__", v)
 out = (tpl.replace("__SHORTFALL_ROWS__", SHORTFALL_ROWS)
@@ -224,7 +253,7 @@ print(f"shortfall: {len(_z)} tracts with >={MIN_ZONED_KM2} km2 zoned, "
       f"citywide vacancy {CITY_VAC:.1f}%")
 print(f"{len(gj['features'])} tracts, {len(areas)} neighbourhoods -> {dest.name} "
       f"({dest.stat().st_size/1024:.0f} KB)")
-print(f"model R2 {_fit.rsquared:.3f} | ratio {t.ratio.min():.2f} to {t.ratio.max():.2f}, "
+print(f"presence model converged {_fit.mle_retvals['converged']} | ratio {t.ratio.min():.2f} to {t.ratio.max():.2f}, "
       f"median {t.ratio.median():.2f}")
 print(f"score range {t.score_v2.min():.1f} to {t.score_v2.max():.1f}, "
       f"median {t.score_v2.median():.1f}")

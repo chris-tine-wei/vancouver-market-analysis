@@ -1,5 +1,234 @@
 # Data audit: Vancouver retail map
 
+# Third audit, 7 December 2026: spot checks against official sources
+
+A spot-check validation, not a full rebuild. It checked the committed data
+against the bodies that publish it, and checked that the pipeline can produce
+the published numbers.
+
+### What matched official sources exactly
+
+| check | source | result |
+|---|---|---|
+| 2021 survey units and vacancies, by category | City of Vancouver open data API, `storefronts-inventory`, year 2021 | 8,169 units; 989 "Vacant" + 92 "Vacant UC" = 1,081. Matches. |
+| population, land area, median household income, tract 9330024.00 (Dunbar) | Statistics Canada 2021 Census Profile | 6,007; 1.70 km²; $123,000. Matches. |
+| same, tract 9330058.00 (Downtown Eastside) | same | 4,151; 1.09 km²; $32,000. Matches. |
+| same, tract 9330059.10 (Granville St, Downtown) | same | 7,089; 0.20 km²; $72,000. Matches. |
+| licence counts from the committed licence extract | `data/storefront_licences_2021.csv` | 7,956 in total, every category, all 127 tracts. Matches. |
+| model convergence | `models.py` | 25 of 25 fits converged. |
+
+Not covered by this spot check: transit departures, zoning areas, and a full
+rebuild from the raw census archive.
+
+### Defect: the pipeline could not produce the published licence counts
+
+`build.py` had no licence stage. Its `biz` column was occupied consumer units
+from the storefront survey, a different measure: 7,088 occupied units at most,
+against 7,956 licences. A full rerun would have replaced every presence figure
+on the page. The published counts came from
+`2026-11-27-validate-against-businesses.py`, outside the repository, with health
+licences removed in a later step.
+
+**Fix.** `build.py` now has a licence stage with the same type mapping. On the
+committed tract geometry it reproduces every published count exactly. The survey
+count is kept under its own name, `shop_units`, so the two cannot be confused.
+
+### Defect: the fixture suite tested an old copy of the pipeline
+
+`fixtures/build.py` was a separate copy of the pipeline that predated both join
+fixes (`sjoin_nearest` for storefronts, the areal zoning overlay) and made no
+assertions. It showed the old code did not crash; it tested neither the real
+code nor its output.
+
+**Fix.** `fixtures/build.py` now runs the real `build.py` against the fixture
+files and checks nine columns in every fixture tract against hand-worked values.
+A planted error (one food licence relabelled as health) fails it.
+
+### Wording: a licence is not always a separate business
+
+347 licence records in the extract repeat the business name and address of
+another, 341 of them inside the city's tracts. They are mostly one business
+holding two licence types, such as a gas station that also sells groceries.
+Counted once per business there are 7,615 in the tracts, not 7,956. Refitted,
+nothing changes: deviance explained 0.72 instead of 0.73, and every factor keeps
+its significance. The page called these counts "businesses" in seven places; it
+now says licences, and says that some businesses hold two.
+
+### Disclosure: "Vacant" includes spaces under construction
+
+The City's 1,081 vacant units include 92 recorded as "Vacant UC", under
+construction. The page did not say so. Without them citywide vacancy is 12.1
+percent, Downtown and Strathcona 14.9 against 11.2 elsewhere, and no factor
+becomes significant. The page now says so, and `data/vacant_uc_2021.csv` keeps
+the 92 locations from the City API so the verifier can recompute it.
+
+### Retracted claims still in the share preview
+
+The page's meta description and Open Graph text, and the link-preview image
+`docs/og-card.png`, still said "Income decides which ones stay" and featured the
+Granville Island zoning artefact. These are what LinkedIn shows when the link is
+shared. They sat outside the text the verifier scanned. Fixed, the image is now
+rebuilt from the page by `make_og_card.cjs`, and the verifier scans the page head.
+
+### "2021 was a pandemic year": now checked, not asserted
+
+The page said 2021 vacancy was elevated without showing it. The City's
+published storefront data runs from 2020 to 2026, and 2021 is its highest year:
+
+| year | units | vacant incl. under construction |
+|---|---|---|
+| 2020 | 8,205 | 11.9% |
+| 2021 | 8,169 | 13.2% |
+| 2022 | 8,384 | 12.9% |
+| 2023 | 8,753 | 12.1% |
+| 2024 | 9,107 | 11.1% |
+| 2025 | 9,412 | 11.2% |
+| 2026 | 9,610 | 10.5% |
+
+`data/storefront_vacancy_by_year.csv` keeps these counts and the verifier checks
+the claim. The 2026 survey also means the vacancy half of this analysis could be
+rerun on current data; income and population would still be 2021 until the
+2026 Census releases.
+
+### Noted, not changed
+
+The presence model clusters its standard errors on 22 local areas. With that few
+clusters the errors can still run slightly small. Zoning, at p 0.037, is close to
+the line, which is why it is graded moderate evidence.
+
+---
+
+
+# Second audit, 6 December 2026: the models
+
+The first audit (below) checked that every number on the page matched the data.
+This one checked whether the models behind those numbers were the right ones.
+Two were not, and between them they carried most of the published argument.
+
+### Vacancy: the binomial model understated its uncertainty
+
+**What was wrong.** Vacancy was fitted as a plain binomial: vacant units out of
+units surveyed, as if each unit were an independent coin flip. Units on one
+street are not independent. A block that loses its anchor tenant empties
+together. The Pearson dispersion of the binomial fit is 3.1, three times what
+the model assumes, so its standard errors were too small by a factor of about
+1.8 and its p-values far too small.
+
+**Fix.** A beta-binomial model, which estimates that extra spread
+(`models.fit_vacancy`).
+
+| | binomial (published) | beta-binomial |
+|---|---|---|
+| income | p <0.0001 | p 0.074 |
+| transit | p 0.039 | p 0.075 |
+| density | p 0.034 | p 0.12 |
+| zoning | p 0.32 | p 0.62 |
+
+No input is significant. Inputs are now on natural log scales and uncapped, as
+in the presence model below.
+
+**Where the income signal comes from.** On its own, income reaches p 0.021.
+Leave out Strathcona's four surveyed tracts and it is p 0.46. Leaving out one
+local area at a time in the full model, dropping Strathcona shrinks the income
+coefficient by two-thirds and dropping Downtown by about a fifth (p 0.25), while
+dropping any one of four others (Dunbar-Southlands, Hastings-Sunrise, Marpole,
+Victoria-Fraserview) tips it just under p 0.05. Outside Downtown and Strathcona
+the income quartiles run 10.6, 12.3, 15.2 and 10.6 percent vacant. The published
+15.8 versus 10.9 percent quartile gap is real in the pooled counts, but six of
+the 21 tracts in the poorest quartile are in those two neighbourhoods.
+
+**What the page now says.** Location does not predict which storefronts sit
+empty. Vacancy clusters in Downtown and Strathcona: 15.9 percent there against
+12.4 percent elsewhere, 29.5 percent of empty units from 24.6 percent of the
+surveyed stock.
+
+### Presence: a shared denominator and capped inputs
+
+**What was wrong.** The presence model was OLS on log(licences per km²) against
+population per km² and departures per km², each capped at a fixed reference
+(20 tracts at the density cap). Three of the variables shared tract area as a
+denominator, and census tracts hold similar populations by design, so log area
+alone explained 41 percent of the outcome before any real input entered.
+Capping a regressor also discards the variation at the top of its range.
+
+**Fix.** Negative binomial regression on licence counts with log land area as
+an offset and uncapped log inputs (`models.fit_presence`). Standard errors are
+clustered by local area because residuals are spatially clustered (Moran's I
+0.118, p 0.015).
+
+| | OLS (published) | negative binomial, clustered |
+|---|---|---|
+| fit | R² 0.710 | deviance explained 0.728 |
+| density | p <0.001 | p <0.001 |
+| transit | p 0.38 | p 0.0004 |
+| zoning | p <0.001 | p 0.037 |
+| income | p 0.10 | p 0.25 |
+| zoning alone | 0.587 | 0.579 |
+| transit alone | (not reported) | 0.583 |
+| density alone | 0.505 | 0.530 |
+
+Transit is no longer a null. Zoning is no longer clearly the strongest single
+factor: zoning and transit tie on their own. Robustness checks show the two
+share their signal. With stop counts in place of departures transit falls to
+p 0.11; without Downtown zoning falls to p 0.14. Density holds in both.
+
+### MAUP: the script was missing, now rebuilt
+
+`maup_reaggregation.py` re-runs the boundary test on the new model with a fixed
+seed and writes every run to `data/maup_results.csv`, which the verifier reads.
+Local areas: fit 0.88. Random contiguous re-aggregation, share of 200 runs
+significant at p <0.05:
+
+| zones | median fit | density | zoning | transit | income |
+|---|---|---|---|---|---|
+| 90 | 0.75 | 100% | 100% | 89% | 4% |
+| 60 | 0.77 | 98% | 99% | 50% | 6% |
+| 40 | 0.80 | 88% | 84% | 40% | 4% |
+
+### Smaller corrections
+
+- The vacancy-layer annotation on Dunbar St read "despite the city's highest
+  incomes". That tract ranks 4th of 127. It now states its median income,
+  $123,000. Annotations are injected as data, outside the prose the verifier
+  scanned, which is how it escaped; the verifier now checks them.
+- The zoning-layer annotation pointed at the Johnston St tract on Granville
+  Island, which the report itself calls a measurement artefact. It now points at
+  Granville St downtown, 89 percent zoned.
+- The model-error layer, its table and its counts now use the count model: 29 of
+  127 tracts within 20 percent of fitted (was 25), 8 at twice or more (was 23),
+  39 at half or less (was 18).
+- The stop-density sentence said swapping stops for departures "gives the same
+  answer". Under the count model it does not (transit p 0.11), and the page now
+  says so.
+- Transit moved from the olive colour family to terracotta and income from slate
+  to olive, because the colour rule follows which question a variable answers
+  (DESIGN.md §2).
+- A stale copy of the reading-depth, quiz and glossary JavaScript sat inside the
+  `<style>` element. It never ran, but the CSS parser read it as a broken
+  selector and dropped the `.tour` rule that followed, so the walkthrough had no
+  box. Removed.
+
+### The verifier could not fail on a changed number
+
+`verify_published_figures.py` checked that each expected phrase, such as
+"127 census tracts", appeared in the page. It recomputed the value but never
+compared it with the phrase; the value appeared only in the failure message. A
+check also passed if any one of its alternative phrases matched. Now every
+phrase must be present and must contain the recomputed number. Planted errors
+were used to confirm it fails: a changed p-value in the lede, a changed fit in
+a table, a changed count repeated in three places, and the old Dunbar
+annotation all fail the build.
+
+### Not changed
+
+The descriptive figures in the first audit below still reconcile, and the
+take-up table is unchanged. The zoning measurement, storefront join and survey
+totals were not revisited.
+
+---
+
+# First audit, 30 November 2026
+
 Every number that appears in the published piece, recomputed from source and
 checked against what is on the page. Run 30 November 2026.
 
